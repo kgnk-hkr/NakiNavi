@@ -1,0 +1,40 @@
+﻿<Window x:Class="CryAnalyzer.Client.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="CryAnalyzer — P0" Height="600" Width="800">
+    
+    <Grid Margin="12">
+        <!-- 行・列を子要素で定義 -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="Status:" VerticalAlignment="Center" Margin="0,0,8,8"/>
+        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Status}" FontWeight="Bold" Margin="0,0,0,8"/>
+
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Content="Start" Width="100" Margin="0,0,8,0" Command="{Binding StartCommand}"/>
+            <Button Content="Stop" Width="100" Command="{Binding StopCommand}"/>
+        </StackPanel>
+
+        <DataGrid Grid.Row="2" Grid.ColumnSpan="3" ItemsSource="{Binding Events}" AutoGenerateColumns="False"
+                  CanUserAddRows="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Start (UTC)" Binding="{Binding StartUtc}" Width="*"/>
+                <DataGridTextColumn Header="End (UTC)" Binding="{Binding EndUtc}" Width="*"/>
+                <DataGridTextColumn Header="Predicted" Binding="{Binding PredictedCause}" Width="*"/>
+                <DataGridTextColumn Header="Actual" Binding="{Binding LabeledCause}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</Window>
