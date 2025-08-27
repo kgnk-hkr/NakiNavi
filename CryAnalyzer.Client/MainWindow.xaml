@@ -37,10 +37,10 @@
       <Button Content="保存" Command="{Binding SaveLabelCommand}" Margin="8,0,0,0" Width="80"/>
     </StackPanel>
 
-    <!-- Start / Stop -->
+    <!-- Start / Stop
     <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,16,0,0">
       <Button Content="Start" Width="120" Command="{Binding StartCommand}" Margin="0,0,8,0"/>
       <Button Content="Stop"  Width="120" Command="{Binding StopCommand}"/>
-    </StackPanel>
+    </StackPanel> -->
   </Grid>
 </Window>

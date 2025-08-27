@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿// ViewModels/MainViewModel.cs（差分：自動開始＋IDisposable）
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.ObjectModel;
@@ -9,29 +10,30 @@ using CryAnalyzer.Client.Data;
 
 namespace CryAnalyzer.Client.ViewModels
 {
-    public partial class MainViewModel : ObservableObject
+    public partial class MainViewModel : ObservableObject, IDisposable
     {
-        // 一覧は今後の拡張で使う想定（ここでは最新行に対してラベル付け）
         public ObservableCollection<CryEvent> Events { get; } = new();
-
-        // ラベル候補
         public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "おむつ" };
 
-        [ObservableProperty] private string status = "Idle";
+        [ObservableProperty] private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;
 
         private CryDetector? detector;
 
-        // 表示用：状態と最新予測
         public string StateText =>
-            (Status?.StartsWith("Recording") == true) ? "状態：監視中" :
+            (Status?.StartsWith("監視中") == true) ? "状態：監視中" :
             (Events.Count > 0 ? "状態：記録あり" : "状態：良し");
 
         public string LatestPrediction =>
             (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
 
-        [RelayCommand]
-        private void Start()
+        public MainViewModel()
+        {
+            // ★ アプリ起動と同時に監視開始
+            StartMonitoring();
+        }
+
+        private void StartMonitoring()
         {
             detector = new CryDetector(
                 deviceNumber: 0,
@@ -46,16 +48,16 @@ namespace CryAnalyzer.Client.ViewModels
             );
             detector.CryDetected += OnCryDetected;
             detector.Start();
-            Status = "Recording…";
+            Status = "監視中（マイク）";
             OnPropertyChanged(nameof(StateText));
         }
 
-        [RelayCommand]
-        private void Stop()
+        private void StopMonitoring()
         {
             detector?.Stop();
             detector?.Dispose();
-            Status = "Stopped";
+            detector = null;
+            Status = "停止";
             OnPropertyChanged(nameof(StateText));
         }
 
@@ -113,7 +115,7 @@ namespace CryAnalyzer.Client.ViewModels
 
             try
             {
-                AppDb.InsertEvent(ev); // 簡易：追加入力として保存
+                AppDb.InsertEvent(ev);
                 Status = $"ラベル保存：{SelectedCause}";
             }
             catch (Exception ex)
@@ -121,5 +123,7 @@ namespace CryAnalyzer.Client.ViewModels
                 Status = "ラベル保存エラー: " + ex.Message;
             }
         }
+
+        public void Dispose() => StopMonitoring();
     }
 }

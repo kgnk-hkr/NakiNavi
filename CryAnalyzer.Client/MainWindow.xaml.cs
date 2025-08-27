@@ -1,15 +1,20 @@
-﻿using System.Windows;
+﻿// MainWindow.xaml.cs
+using System.Windows;
 using CryAnalyzer.Client.ViewModels;
 
 namespace CryAnalyzer.Client
 {
     public partial class MainWindow : Window
     {
+        private readonly MainViewModel vm;
+
         public MainWindow()
         {
-            // 先に DataContext を入れると初回表示からバインディングが効きます
-            DataContext = new MainViewModel();
+            vm = new MainViewModel();
+            DataContext = vm;
             InitializeComponent();
+
+            this.Closed += (_, __) => vm.Dispose(); // ★ 終了時に停止
         }
     }
 }
