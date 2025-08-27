@@ -1,5 +1,4 @@
-﻿// ViewModels/MainViewModel.cs（差分：自動開始＋IDisposable）
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.ObjectModel;
@@ -20,45 +19,62 @@ namespace CryAnalyzer.Client.ViewModels
 
         private CryDetector? detector;
 
-        public string StateText =>
-            (Status?.StartsWith("監視中") == true) ? "状態：監視中" :
-            (Events.Count > 0 ? "状態：記録あり" : "状態：良し");
+        public string StateText => "状態：" + Status;
 
         public string LatestPrediction =>
             (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
 
         public MainViewModel()
         {
-            // ★ アプリ起動と同時に監視開始
             StartMonitoring();
         }
 
         private void StartMonitoring()
         {
-            detector = new CryDetector(
-                deviceNumber: 0,
-                rmsStartThresholdInt16: 1200,
-                rmsStopThresholdInt16: 900,
-                consecutiveStartFrames: 3,
-                consecutiveStopFrames: 2,
-                minDurationSec: 0.20,
-                maxDurationSec: 8.0,
-                enableSpectrumCheck: false,
-                bufferMs: 60
-            );
-            detector.CryDetected += OnCryDetected;
-            detector.Start();
-            Status = "監視中（マイク）";
-            OnPropertyChanged(nameof(StateText));
-        }
+            try
+            {
+                detector = new CryDetector(
+                    deviceNumber: 0,
+                    rmsStartThresholdInt16: 1200,
+                    rmsStopThresholdInt16: 900,
+                    consecutiveStartFrames: 3,
+                    consecutiveStopFrames: 2,
+                    minDurationSec: 0.20,
+                    maxDurationSec: 8.0,
+                    enableSpectrumCheck: false,
+                    bufferMs: 60
+                );
 
-        private void StopMonitoring()
-        {
-            detector?.Stop();
-            detector?.Dispose();
-            detector = null;
-            Status = "停止";
-            OnPropertyChanged(nameof(StateText));
+                detector.CryDetected += OnCryDetected;
+
+                // ★ 追加: 泣き始め/泣き終わりイベントの購読
+                detector.CryStarted += () =>
+                {
+                    App.Current.Dispatcher.Invoke(() =>
+                    {
+                        Status = "泣いてます";
+                        OnPropertyChanged(nameof(StateText));
+                    });
+                };
+
+                detector.CryEnded += () =>
+                {
+                    App.Current.Dispatcher.Invoke(() =>
+                    {
+                        Status = "監視中（マイク）";
+                        OnPropertyChanged(nameof(StateText));
+                    });
+                };
+
+                detector.Start();
+                Status = "監視中（マイク）";
+                OnPropertyChanged(nameof(StateText));
+            }
+            catch (Exception ex)
+            {
+                Status = "監視開始エラー: " + ex.Message;
+                OnPropertyChanged(nameof(StateText));
+            }
         }
 
         private void OnCryDetected(DateTime start, DateTime end, float[] samples)
@@ -90,10 +106,9 @@ namespace CryAnalyzer.Client.ViewModels
                 {
                     Events.Add(ev);
                     OnPropertyChanged(nameof(LatestPrediction));
-                    OnPropertyChanged(nameof(StateText));
                 });
 
-                Status = specPath != "" ? $"Saved Spec: {specPath}" : $"Saved Wav: {wavPath}";
+                Status = specPath != "" ? $"Spec保存: {specPath}" : $"Wav保存: {wavPath}";
             }
             catch (Exception ex)
             {
@@ -124,6 +139,10 @@ namespace CryAnalyzer.Client.ViewModels
             }
         }
 
-        public void Dispose() => StopMonitoring();
+        public void Dispose()
+        {
+            detector?.Stop();
+            detector?.Dispose();
+        }
     }
 }

@@ -41,6 +41,10 @@ namespace CryAnalyzer.Client.Services
 
         public event Action<DateTime, DateTime, float[]>? CryDetected;
 
+        // ★追加: 泣き始め/泣き終わりイベント（UIに状態を通知したいだけ）
+        public event Action? CryStarted;  // 区間開始直後に発火
+        public event Action? CryEnded;    // 区間終了直後に発火
+
         public CryDetector(
             int deviceNumber = 0,
             int rmsStartThresholdInt16 = 1400,
@@ -117,6 +121,10 @@ namespace CryAnalyzer.Client.Services
                     _segment.AddRange(frame);
                     _aboveCnt = 0;
                     _belowCnt = 0;
+
+                    // ★追加: 泣き始め通知
+                    try { CryStarted?.Invoke(); } catch { /* ユーザーコード例外は握りつぶす */ }
+
                     Debug.WriteLine($"[CryDetector] START at {_cryStartUtc:O}, rms={rms:F0}");
                 }
             }
@@ -140,7 +148,7 @@ namespace CryAnalyzer.Client.Services
                     if (longEnough && spectrumOK)
                     {
                         var seg = _segment.ToArray();
-                        CryDetected?.Invoke(start, end, seg);
+                        try { CryDetected?.Invoke(start, end, seg); } catch { /* 安全のため */ }
                         Debug.WriteLine($"[CryDetector] EMIT {duration:F2}s (rmsEnd={rms:F0}) seg={seg.Length}");
                     }
                     else
@@ -151,6 +159,9 @@ namespace CryAnalyzer.Client.Services
                     _isCrying = false;
                     _segment.Clear();
                     _belowCnt = 0;
+
+                    // ★追加: 泣き終わり通知
+                    try { CryEnded?.Invoke(); } catch { /* 安全のため */ }
                 }
             }
         }
