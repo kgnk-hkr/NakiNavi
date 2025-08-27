@@ -6,6 +6,7 @@ using System.IO;
 using CryAnalyzer.Client.Models;
 using CryAnalyzer.Client.Services;
 using CryAnalyzer.Client.Data;
+using System.Windows.Data; 
 
 namespace CryAnalyzer.Client.ViewModels
 {
@@ -136,6 +137,7 @@ namespace CryAnalyzer.Client.ViewModels
             {
                 AppDb.InsertEvent(SelectedEvent);
                 Status = $"ラベル保存：{SelectedCause}";
+                System.Windows.Data.CollectionViewSource.GetDefaultView(Events).Refresh();
             }
             catch (Exception ex)
             {
