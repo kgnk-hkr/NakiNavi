@@ -14,6 +14,9 @@ namespace CryAnalyzer.Client.ViewModels
         public ObservableCollection<CryEvent> Events { get; } = new();
         public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "おむつ" };
 
+        // 追加: 選択中イベント
+        public CryEvent? SelectedEvent { get; set; }
+
         [ObservableProperty] private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;
 
@@ -82,7 +85,7 @@ namespace CryAnalyzer.Client.ViewModels
             try
             {
                 string audioFolder = Path.Combine(System.AppContext.BaseDirectory, "Data", "audio");
-                string specFolder  = Path.Combine(System.AppContext.BaseDirectory, "Data", "spec");
+                string specFolder = Path.Combine(System.AppContext.BaseDirectory, "Data", "spec");
 
                 string wavPath = AudioSaver.SaveWav(samples, 16000, audioFolder);
                 string specPath = "";
@@ -105,6 +108,8 @@ namespace CryAnalyzer.Client.ViewModels
                 App.Current.Dispatcher.Invoke(() =>
                 {
                     Events.Add(ev);
+                    SelectedEvent = ev;               // ★ 直近をデフォルト選択
+                    OnPropertyChanged(nameof(SelectedEvent));
                     OnPropertyChanged(nameof(LatestPrediction));
                 });
 
@@ -119,18 +124,17 @@ namespace CryAnalyzer.Client.ViewModels
         [RelayCommand]
         private void SaveLabel()
         {
-            if (Events.Count == 0 || string.IsNullOrWhiteSpace(SelectedCause))
+            if (SelectedEvent is null || string.IsNullOrWhiteSpace(SelectedCause))
             {
-                Status = "ラベル対象がありません";
+                Status = "ラベル対象を選択してください";
                 return;
             }
 
-            var ev = Events[^1];
-            ev.LabeledCause = SelectedCause;
+            SelectedEvent.LabeledCause = SelectedCause;
 
             try
             {
-                AppDb.InsertEvent(ev);
+                AppDb.InsertEvent(SelectedEvent);
                 Status = $"ラベル保存：{SelectedCause}";
             }
             catch (Exception ex)
