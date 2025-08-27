@@ -3,14 +3,13 @@ using System.IO;
 
 namespace CryAnalyzer.Client.Data;
 
-public static class AppDb
+public static partial class AppDb   // ← partial を追加
 {
     public static string DbPath { get; private set; } = "cryanalyzer.db";
 
     public static void Init(string dbPath = "cryanalyzer.db")
     {
         DbPath = dbPath;
-        var first = !File.Exists(DbPath);
         using var conn = new SqliteConnection($"Data Source={DbPath}");
         conn.Open();
         using var cmd = conn.CreateCommand();
