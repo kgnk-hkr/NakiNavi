@@ -1,28 +1,15 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Windows;
-using CryAnalyzer.Client.Data;
+﻿using System.Windows;
 using CryAnalyzer.Client.ViewModels;
 
-namespace CryAnalyzer.Client;
-
-public partial class MainWindow : Window
+namespace CryAnalyzer.Client
 {
-    public MainWindow()
+    public partial class MainWindow : Window
     {
-        InitializeComponent();
-
-        // 設定読み込み
-        var cfgPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-        var dbPath = "cryanalyzer.db";
-        if (File.Exists(cfgPath))
+        public MainWindow()
         {
-            using var s = File.OpenRead(cfgPath);
-            using var doc = JsonDocument.Parse(s);
-            dbPath = doc.RootElement.GetProperty("DatabasePath").GetString() ?? dbPath;
+            // 先に DataContext を入れると初回表示からバインディングが効きます
+            DataContext = new MainViewModel();
+            InitializeComponent();
         }
-
-        AppDb.Init(dbPath);
-        DataContext = new MainViewModel();
     }
 }
