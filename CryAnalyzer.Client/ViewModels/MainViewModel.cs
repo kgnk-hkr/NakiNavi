@@ -3,36 +3,75 @@ using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading.Tasks;
 using CryAnalyzer.Client.Models;
 using CryAnalyzer.Client.Services;
 using CryAnalyzer.Client.Data;
-using System.Windows.Data; 
 
 namespace CryAnalyzer.Client.ViewModels
 {
     public partial class MainViewModel : ObservableObject, IDisposable
     {
+        // ====== コレクション / バインディング ======
         public ObservableCollection<CryEvent> Events { get; } = new();
         public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "おむつ" };
 
-        // 追加: 選択中イベント
-        public CryEvent? SelectedEvent { get; set; }
-
         [ObservableProperty] private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;
-
-        private CryDetector? detector;
+        [ObservableProperty] private CryEvent? selectedEvent;
 
         public string StateText => "状態：" + Status;
+        public string LatestPrediction => (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
 
-        public string LatestPrediction =>
-            (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
+        // ====== 検知器 / 予測器 ======
+        private CryDetector? detector;
+        private AzureSpecPredictor? predictor; // ★ Azure Custom Vision クライアント
 
         public MainViewModel()
         {
-            StartMonitoring();
+            InitPredictor();   // ★ 予測器の初期化（環境変数から読む）
+            StartMonitoring(); // 監視（録音検知）を開始
         }
 
+        // ---------------- 予測器の初期化 ----------------
+        private void InitPredictor()
+        {
+            try
+            {
+                var predKey = Environment.GetEnvironmentVariable("CV_PRED_KEY") ?? "";
+                var endpoint = Environment.GetEnvironmentVariable("CV_PRED_ENDPOINT") ?? "";
+                var projId = Environment.GetEnvironmentVariable("CV_PROJECT_ID") ?? "";
+                var pubName = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
+
+                // 画面に状況を出す（キーは頭4桁だけ）
+                string keyHead = predKey.Length >= 4 ? predKey.Substring(0, 4) : "(none)";
+                Status = $"予測器: 読み込み中 endpoint={endpoint} project={projId} model={pubName} key={keyHead}***";
+                OnPropertyChanged(nameof(StateText));
+
+                if (!string.IsNullOrWhiteSpace(predKey) &&
+                    !string.IsNullOrWhiteSpace(endpoint) &&
+                    !string.IsNullOrWhiteSpace(projId) &&
+                    !string.IsNullOrWhiteSpace(pubName))
+                {
+                    predictor = new AzureSpecPredictor(predKey, endpoint, projId, pubName);
+                    Status = "予測器: 準備OK";
+                }
+                else
+                {
+                    predictor = null;
+                    Status = "予測器: 未設定（CV_* 環境変数を確認）";
+                }
+                OnPropertyChanged(nameof(StateText));
+            }
+            catch (Exception ex)
+            {
+                predictor = null;
+                Status = "予測器初期化エラー: " + ex.Message;
+                OnPropertyChanged(nameof(StateText));
+            }
+        }
+
+        // ---------------- 監視開始（自動） ----------------
         private void StartMonitoring()
         {
             try
@@ -51,7 +90,7 @@ namespace CryAnalyzer.Client.ViewModels
 
                 detector.CryDetected += OnCryDetected;
 
-                // ★ 追加: 泣き始め/泣き終わりイベントの購読
+                // 泣き始め/泣き終わりで状態表示を変更
                 detector.CryStarted += () =>
                 {
                     App.Current.Dispatcher.Invoke(() =>
@@ -60,11 +99,12 @@ namespace CryAnalyzer.Client.ViewModels
                         OnPropertyChanged(nameof(StateText));
                     });
                 };
-
                 detector.CryEnded += () =>
                 {
-                    App.Current.Dispatcher.Invoke(() =>
+                    App.Current.Dispatcher.Invoke(async () =>
                     {
+                        // グレース: 0.6秒後に監視中へ（連続検出でガチャつかないように）
+                        await Task.Delay(600);
                         Status = "監視中（マイク）";
                         OnPropertyChanged(nameof(StateText));
                     });
@@ -76,11 +116,13 @@ namespace CryAnalyzer.Client.ViewModels
             }
             catch (Exception ex)
             {
-                Status = "監視開始エラー: " + ex.Message;
+                Status = "監視開始エラー: " + ex.Message +
+                         "\nWindows設定→プライバシー→マイク権限を確認してください。";
                 OnPropertyChanged(nameof(StateText));
             }
         }
 
+        // ---------------- 検出ハンドラ：保存→（あれば）予測 ----------------
         private void OnCryDetected(DateTime start, DateTime end, float[] samples)
         {
             try
@@ -88,7 +130,10 @@ namespace CryAnalyzer.Client.ViewModels
                 string audioFolder = Path.Combine(System.AppContext.BaseDirectory, "Data", "audio");
                 string specFolder = Path.Combine(System.AppContext.BaseDirectory, "Data", "spec");
 
+                // 1) WAV 保存
                 string wavPath = AudioSaver.SaveWav(samples, 16000, audioFolder);
+
+                // 2) スペクトログラム作成
                 string specPath = "";
                 if (!wavPath.StartsWith("ERROR"))
                 {
@@ -96,25 +141,74 @@ namespace CryAnalyzer.Client.ViewModels
                     catch (Exception ex) { Status = "Spec failed: " + ex.Message; }
                 }
 
+                // 3) イベント作成（予測は後で埋める可能性あり）
                 var ev = new CryEvent
                 {
                     StartUtc = start,
                     EndUtc = end,
                     PredictedCause = "Unknown",
+                    PredictedScore = null,
                     AudioPath = wavPath.StartsWith("ERROR") ? "" : wavPath,
                     SpecImagePath = specPath
                 };
 
-                AppDb.InsertEvent(ev);
+                // 4) まずUIに出す（すぐ見えるように）
                 App.Current.Dispatcher.Invoke(() =>
                 {
                     Events.Add(ev);
-                    SelectedEvent = ev;               // ★ 直近をデフォルト選択
-                    OnPropertyChanged(nameof(SelectedEvent));
+                    SelectedEvent = ev; // 最新を選択
                     OnPropertyChanged(nameof(LatestPrediction));
                 });
 
-                Status = specPath != "" ? $"Spec保存: {specPath}" : $"Wav保存: {wavPath}";
+                // 5) 予測：predictor が有効 & スペクトログラムがある場合のみ実施
+                if (!string.IsNullOrWhiteSpace(specPath) && predictor is not null)
+                {
+                    Task.Run(async () =>
+{
+    try
+    {
+        App.Current.Dispatcher.Invoke(() =>
+        {
+            Status = "予測中…";
+            OnPropertyChanged(nameof(StateText));
+        });
+
+        var (label, score) = await predictor!.PredictAsync(specPath);
+        ev.PredictedCause = label;
+        ev.PredictedScore = score;
+
+        App.Current.Dispatcher.Invoke(() =>
+        {
+            Status = $"予測OK: {label} ({score:P0})";
+            OnPropertyChanged(nameof(LatestPrediction));
+        });
+
+        AppDb.InsertEvent(ev);
+    }
+    catch (Exception ex)
+    {
+        // 代表的エラーのヒントを付けて表示
+        var msg = ex.Message;
+        if (msg.Contains("401") || msg.Contains("403"))
+            msg += "（Key/Endpoint または Publish先Predictionの紐付けを確認）";
+        if (msg.Contains("404"))
+            msg += "（ProjectId / PublishedName が一致しているか確認）";
+
+        App.Current.Dispatcher.Invoke(() =>
+        {
+            Status = "予測エラー: " + msg;
+            OnPropertyChanged(nameof(StateText));
+        });
+        AppDb.InsertEvent(ev); // 予測失敗でもイベントは保存
+    }
+});
+                }
+                else
+                {
+                    // 予測なしでもイベントは保存
+                    AppDb.InsertEvent(ev);
+                    Status = specPath != "" ? $"保存: {Path.GetFileName(specPath)}" : $"保存: {Path.GetFileName(wavPath)}";
+                }
             }
             catch (Exception ex)
             {
@@ -122,26 +216,55 @@ namespace CryAnalyzer.Client.ViewModels
             }
         }
 
+        // ---------------- ラベル保存（選択イベントに対して） ----------------
         [RelayCommand]
         private void SaveLabel()
         {
             if (SelectedEvent is null || string.IsNullOrWhiteSpace(SelectedCause))
             {
-                Status = "ラベル対象を選択してください";
+                Status = "ラベル対象を選んでください";
                 return;
             }
 
-            SelectedEvent.LabeledCause = SelectedCause;
-
             try
             {
-                AppDb.InsertEvent(SelectedEvent);
+                SelectedEvent.LabeledCause = SelectedCause;
+                AppDb.InsertEvent(SelectedEvent); // 上書き保存
                 Status = $"ラベル保存：{SelectedCause}";
-                System.Windows.Data.CollectionViewSource.GetDefaultView(Events).Refresh();
             }
             catch (Exception ex)
             {
                 Status = "ラベル保存エラー: " + ex.Message;
+            }
+        }
+
+        // ----------------（任意）選択中の画像で再予測テスト ----------------
+        [RelayCommand]
+        private async Task TestPredict()
+        {
+            try
+            {
+                if (SelectedEvent is null || string.IsNullOrWhiteSpace(SelectedEvent.SpecImagePath))
+                {
+                    Status = "テスト対象（スペクトログラム画像）がありません";
+                    return;
+                }
+                if (predictor is null)
+                {
+                    Status = "Predictor 未設定（CV_* を確認）";
+                    return;
+                }
+
+                Status = "テスト予測中…";
+                var (label, score) = await predictor.PredictAsync(SelectedEvent.SpecImagePath!);
+                SelectedEvent.PredictedCause = label;
+                SelectedEvent.PredictedScore = score;
+                AppDb.InsertEvent(SelectedEvent);
+                Status = $"テスト予測OK: {label} ({score:P0})";
+            }
+            catch (Exception ex)
+            {
+                Status = "テスト予測エラー: " + ex.Message;
             }
         }
 
