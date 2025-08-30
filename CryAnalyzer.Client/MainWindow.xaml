@@ -7,16 +7,11 @@
         WindowStartupLocation="CenterScreen">
   <Grid Margin="16">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>
-      <!-- タイトル -->
-      <RowDefinition Height="Auto"/>
-      <!-- 状態 -->
-      <RowDefinition Height="Auto"/>
-      <!-- 予測 -->
-      <RowDefinition Height="*"/>
-      <!-- 最近の検出リスト -->
-      <RowDefinition Height="Auto"/>
-      <!-- ラベル入力 -->
+      <RowDefinition Height="Auto"/> <!-- タイトル -->
+      <RowDefinition Height="Auto"/> <!-- 状態 -->
+      <RowDefinition Height="Auto"/> <!-- 予測 -->
+      <RowDefinition Height="*"/>    <!-- 最近の検出リスト -->
+      <RowDefinition Height="Auto"/> <!-- ラベル入力 -->
     </Grid.RowDefinitions>
 
     <!-- タイトル -->
@@ -72,51 +67,46 @@
         <ListBox.ItemTemplate>
           <DataTemplate>
             <StackPanel Orientation="Horizontal">
+              <!-- 開始時刻 -->
               <TextBlock Text="{Binding StartUtc, StringFormat={}{0:MM/dd HH:mm:ss}}"
                          Width="110"
                          Margin="0,0,8,0"/>
-              <TextBlock Text="→"
-                         Width="14"
-                         HorizontalAlignment="Center"
-                         Margin="0,0,8,0"/>
+              <!-- 終了時刻 -->
               <TextBlock Text="{Binding EndUtc, StringFormat={}{0:HH:mm:ss}}"
                          Width="80"
                          Margin="0,0,8,0"/>
-
-              <!-- 予測（従来どおり） -->
+              <!-- 予測結果 -->
               <TextBlock Text="{Binding PredictedCause}"
                          Foreground="Gray"
                          Margin="0,0,8,0"/>
-
+              <!-- スコア -->
+              <TextBlock Text="{Binding PredictedScore, StringFormat={}{0:P0}}"
+                         Foreground="DarkGray"
+                         Margin="0,0,8,0"/>
               <!-- 区切り -->
               <TextBlock Text="|"
                          Foreground="LightGray"
                          Margin="0,0,8,0"/>
-
-              <!-- ★ ラベル（未設定なら “—” 表示） -->
+              <!-- ラベル（未設定なら “—”） -->
               <TextBlock>
                 <TextBlock.Text>
-                  <Binding Path="LabeledCause"
-                           TargetNullValue="—"/>
+                  <Binding Path="LabeledCause" TargetNullValue="—"/>
                 </TextBlock.Text>
               </TextBlock>
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <Button Content="選択画像で予測テスト"
-              Width="180"
-              Margin="0,6,0,0"
-              Command="{Binding TestPredictCommand}"/>
 
-      <Button Content="モデルを学習して公開"
-              Width="180"
-          Margin="8,0,0,0"
-              Command="{Binding ForceTrainPublishCommand}"/>
+      <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <Button Content="選択画像で予測テスト"
+                Width="180"
+                Command="{Binding TestPredictCommand}"/>
+        <Button Content="モデルを学習して公開"
+                Width="180" Margin="12,0,0,0"
+                Command="{Binding ForceTrainPublishCommand}"/>
+      </StackPanel>
     </StackPanel>
-
-
-
 
     <!-- ラベル入力 -->
     <StackPanel Grid.Row="4"
@@ -135,6 +125,5 @@
               Margin="8,0,0,0"
               Width="80"/>
     </StackPanel>
-
   </Grid>
 </Window>
