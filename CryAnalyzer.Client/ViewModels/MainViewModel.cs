@@ -21,6 +21,11 @@ namespace CryAnalyzer.Client.ViewModels
         [ObservableProperty] private string? selectedCause;
         [ObservableProperty] private CryEvent? selectedEvent;
         [ObservableProperty] private bool isTraining;
+        [ObservableProperty] private string currentPage = "Home";
+
+        [RelayCommand] private void GoHome() => CurrentPage = "Home";
+        [RelayCommand] private void GoLog() => CurrentPage = "Log";
+        [RelayCommand] private void GoSettings() => CurrentPage = "Settings";
 
         public string StateText => "状態：" + Status;
         public string LatestPrediction => (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
