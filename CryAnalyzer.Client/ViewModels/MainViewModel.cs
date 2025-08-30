@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CryAnalyzer.Client.Models;
 using CryAnalyzer.Client.Services;
 using CryAnalyzer.Client.Data;
+using System.Linq;
 
 namespace CryAnalyzer.Client.ViewModels
 {
@@ -14,11 +15,12 @@ namespace CryAnalyzer.Client.ViewModels
     {
         // ====== コレクション / バインディング ======
         public ObservableCollection<CryEvent> Events { get; } = new();
-        public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "おむつ" };
+        public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "その他" };
 
         [ObservableProperty] private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;
         [ObservableProperty] private CryEvent? selectedEvent;
+        [ObservableProperty] private bool isTraining;
 
         public string StateText => "状態：" + Status;
         public string LatestPrediction => (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
@@ -26,10 +28,12 @@ namespace CryAnalyzer.Client.ViewModels
         // ====== 検知器 / 予測器 ======
         private CryDetector? detector;
         private AzureSpecPredictor? predictor; // ★ Azure Custom Vision クライアント
+        private AzureSpecTrainer? trainer;   // ★ 追加：学習側
 
         public MainViewModel()
         {
             InitPredictor();   // ★ 予測器の初期化（環境変数から読む）
+            InitTrainer();     // ★ 追加
             StartMonitoring(); // 監視（録音検知）を開始
         }
 
@@ -218,7 +222,7 @@ namespace CryAnalyzer.Client.ViewModels
 
         // ---------------- ラベル保存（選択イベントに対して） ----------------
         [RelayCommand]
-        private void SaveLabel()
+        private async Task SaveLabel()
         {
             if (SelectedEvent is null || string.IsNullOrWhiteSpace(SelectedCause))
             {
@@ -228,13 +232,30 @@ namespace CryAnalyzer.Client.ViewModels
 
             try
             {
+                // 1) DBに上書き
                 SelectedEvent.LabeledCause = SelectedCause;
-                AppDb.InsertEvent(SelectedEvent); // 上書き保存
+                AppDb.InsertEvent(SelectedEvent);
                 Status = $"ラベル保存：{SelectedCause}";
+
+                // 2) 画像アップロード
+                if (trainer is not null && !string.IsNullOrWhiteSpace(SelectedEvent.SpecImagePath))
+                {
+                    Status = "画像アップロード中（学習データ）…";
+                    await trainer.UploadLabeledImageAsync(SelectedEvent.SpecImagePath!, SelectedCause!);
+
+                    // 3) 枚数が閾値に達したら自動で Train → Publish
+                    Status = "学習判定中…";
+                    await trainer.TrainIfNeededAsync();   // ★ 重要：await する
+                    Status = "アップロード完了（必要なら学習/公開も完了）";
+                }
+                else
+                {
+                    if (trainer is null) Status = "アップロードSKIP（学習器未設定）";
+                }
             }
             catch (Exception ex)
             {
-                Status = "ラベル保存エラー: " + ex.Message;
+                Status = "ラベル保存/学習エラー: " + ex.Message;
             }
         }
 
@@ -265,6 +286,64 @@ namespace CryAnalyzer.Client.ViewModels
             catch (Exception ex)
             {
                 Status = "テスト予測エラー: " + ex.Message;
+            }
+        }
+
+        // ----------------トレーナ初期化メソッド----------------
+        private void InitTrainer()
+        {
+            try
+            {
+                var trainKey = Environment.GetEnvironmentVariable("CV_TRAIN_KEY") ?? "";
+                var trainEp = Environment.GetEnvironmentVariable("CV_TRAIN_ENDPOINT") ?? "";
+                var projId = Environment.GetEnvironmentVariable("CV_PROJECT_ID") ?? "";
+                var pubName = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
+                var predResId = Environment.GetEnvironmentVariable("CV_PRED_RESOURCE_ID") ?? ""; // ★ 追加
+
+                if (!string.IsNullOrWhiteSpace(trainKey) &&
+             !string.IsNullOrWhiteSpace(trainEp) &&
+             !string.IsNullOrWhiteSpace(projId) &&
+             !string.IsNullOrWhiteSpace(pubName) &&
+             !string.IsNullOrWhiteSpace(predResId))
+                {
+                    trainer = new AzureSpecTrainer(
+                        trainKey, trainEp, projId, pubName, predResId,
+                        retrainThreshold: 5);
+                    Status = "学習器: 準備OK";
+                }
+                else
+                {
+                    trainer = null;
+                    Status = "学習器: 未設定（CV_TRAIN_* / CV_PRED_RESOURCE_ID を確認）";
+                }
+                OnPropertyChanged(nameof(StateText));
+            }
+            catch (Exception ex)
+            {
+                trainer = null;
+                Status = "学習器初期化エラー: " + ex.Message;
+                OnPropertyChanged(nameof(StateText));
+            }
+        }
+
+        [RelayCommand]
+        private async Task ForceTrainPublish()
+        {
+            if (trainer is null) { Status = "学習器未設定"; return; }
+            try
+            {
+                IsTraining = true;
+                Status = "Train開始…";
+                await trainer.ForceTrainAsync();
+                Status = "Train/Publish 完了";
+            }
+            catch (Exception ex)
+            {
+                Status = "Train/Publish エラー: " + ex.Message;
+            }
+            finally
+            {
+                IsTraining = false;
             }
         }
 

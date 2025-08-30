@@ -105,10 +105,18 @@
         </ListBox.ItemTemplate>
       </ListBox>
       <Button Content="選択画像で予測テスト"
-          Width="180"
-          Margin="0,6,0,0"
+              Width="180"
+              Margin="0,6,0,0"
               Command="{Binding TestPredictCommand}"/>
+
+      <Button Content="モデルを学習して公開"
+              Width="180"
+          Margin="8,0,0,0"
+              Command="{Binding ForceTrainPublishCommand}"/>
     </StackPanel>
+
+
+
 
     <!-- ラベル入力 -->
     <StackPanel Grid.Row="4"
