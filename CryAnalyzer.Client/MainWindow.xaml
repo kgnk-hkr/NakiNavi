@@ -5,6 +5,25 @@
         Height="600"
         Width="480"
         WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <BitmapImage x:Key="ImgOkurumi"
+                 UriSource="pack://siteoforigin:,,,/Images/akachan_okurumi.png"/>
+    <BitmapImage x:Key="ImgCry"
+                 UriSource="pack://siteoforigin:,,,/Images/akachan_cry.png"/>
+
+    <Style x:Key="BabyImageStyle"
+        TargetType="Image">
+      <Setter Property="Source"
+          Value="{StaticResource ImgOkurumi}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding LatestPrediction}"
+            Value="泣き">
+          <Setter Property="Source"
+              Value="{StaticResource ImgCry}"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
   <Grid Margin="16">
 
     <!-- レイアウト行：ヘッダー / コンテンツ / フッターナビ / 最下段ログ -->
@@ -32,16 +51,16 @@
 
       <!-- ========== Home ページ ========== -->
       <StackPanel x:Name="HomePage"
-          Margin="0,0,0,8">
+                  Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
             <Setter Property="Visibility"
-                Value="Collapsed"/>
+                    Value="Collapsed"/>
             <Style.Triggers>
               <DataTrigger Binding="{Binding CurrentPage}"
-                  Value="Home">
+                           Value="Home">
                 <Setter Property="Visibility"
-                    Value="Visible"/>
+                        Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -72,21 +91,28 @@
           </StackPanel>
         </Border>
 
+        <!-- 画像 1枚で Source を切り替え -->
+        <Image
+          Width="200"
+          Height="200"
+          HorizontalAlignment="Center"
+          Margin="0,10"
+          Style="{StaticResource BabyImageStyle}"/>
 
       </StackPanel>
 
       <!-- ========== Log ページ ========== -->
       <StackPanel x:Name="LogPage"
-          Margin="0,0,0,8">
+                  Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
             <Setter Property="Visibility"
-                Value="Collapsed"/>
+                    Value="Collapsed"/>
             <Style.Triggers>
               <DataTrigger Binding="{Binding CurrentPage}"
-                  Value="Log">
+                           Value="Log">
                 <Setter Property="Visibility"
-                    Value="Visible"/>
+                        Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -104,23 +130,23 @@
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding StartUtc, StringFormat={}{0:MM/dd HH:mm:ss}}"
                            Width="110"
-                    Margin="0,0,8,0"/>
+                           Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EndUtc, StringFormat={}{0:HH:mm:ss}}"
                            Width="80"
-                    Margin="0,0,8,0"/>
+                           Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding PredictedCause}"
                            Foreground="Gray"
-                    Margin="0,0,8,0"/>
+                           Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding PredictedScore, StringFormat={}{0:P0}}"
                            Foreground="DarkGray"
-                    Margin="0,0,8,0"/>
+                           Margin="0,0,8,0"/>
                 <TextBlock Text="|"
-                    Foreground="LightGray"
-                    Margin="0,0,8,0"/>
+                           Foreground="LightGray"
+                           Margin="0,0,8,0"/>
                 <TextBlock>
                   <TextBlock.Text>
                     <Binding Path="LabeledCause"
-                        TargetNullValue="—"/>
+                             TargetNullValue="—"/>
                   </TextBlock.Text>
                 </TextBlock>
               </StackPanel>
@@ -129,18 +155,18 @@
         </ListBox>
 
         <StackPanel Orientation="Horizontal"
-            Margin="0,6,0,0">
+                    Margin="0,6,0,0">
           <Button Content="選択画像で予測テスト"
                   Width="180"
                   Command="{Binding TestPredictCommand}"/>
           <Button Content="モデルを学習して公開"
                   Width="180"
-              Margin="12,0,0,0"
+                  Margin="12,0,0,0"
                   Command="{Binding ForceTrainPublishCommand}"/>
         </StackPanel>
         <!-- ラベル入力 -->
         <StackPanel Orientation="Horizontal"
-            Margin="0,0,0,12">
+                    Margin="0,0,0,12">
           <TextBlock Text="結果："
                      FontSize="16"
                      FontWeight="Bold"
@@ -158,16 +184,16 @@
 
       <!-- ========== Settings ページ ========== -->
       <StackPanel x:Name="SettingsPage"
-          Margin="0,0,0,8">
+                  Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
             <Setter Property="Visibility"
-                Value="Collapsed"/>
+                    Value="Collapsed"/>
             <Style.Triggers>
               <DataTrigger Binding="{Binding CurrentPage}"
-                  Value="Settings">
+                           Value="Settings">
                 <Setter Property="Visibility"
-                    Value="Visible"/>
+                        Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -179,30 +205,30 @@
                    Margin="0,0,0,8"/>
         <TextBlock Text="ここにマイク感度や Azure キーの確認、学習閾値などの設定UIを配置できます。"
                    Foreground="Gray"
-            TextWrapping="Wrap"/>
+                   TextWrapping="Wrap"/>
       </StackPanel>
 
     </Grid>
 
     <!-- 3) フッターナビ（ページ切替ボタンを下部に固定） -->
     <DockPanel Grid.Row="2"
-        LastChildFill="False"
-        Margin="0,8,0,8">
+               LastChildFill="False"
+               Margin="0,8,0,8">
       <StackPanel Orientation="Horizontal"
-          HorizontalAlignment="Center"
-          DockPanel.Dock="Bottom">
+                  HorizontalAlignment="Center"
+                  DockPanel.Dock="Bottom">
         <Button Content="ホーム"
-            Width="100"
-            Margin="6,0"
-            Command="{Binding GoHomeCommand}"/>
+                Width="100"
+                Margin="6,0"
+                Command="{Binding GoHomeCommand}"/>
         <Button Content="ログ"
-            Width="100"
-            Margin="6,0"
-            Command="{Binding GoLogCommand}"/>
+                Width="100"
+                Margin="6,0"
+                Command="{Binding GoLogCommand}"/>
         <Button Content="設定"
-            Width="100"
-            Margin="6,0"
-            Command="{Binding GoSettingsCommand}"/>
+                Width="100"
+                Margin="6,0"
+                Command="{Binding GoSettingsCommand}"/>
       </StackPanel>
     </DockPanel>
 

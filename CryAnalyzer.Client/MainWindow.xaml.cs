@@ -6,15 +6,17 @@ namespace CryAnalyzer.Client
 {
     public partial class MainWindow : Window
     {
-        private readonly MainViewModel vm;
+        private MainViewModel? vm;
 
         public MainWindow()
         {
-            vm = new MainViewModel();
+            InitializeComponent();          // 先にUI
+            vm = new MainViewModel();       // 次にVMを生成
             DataContext = vm;
-            InitializeComponent();
 
-            this.Closed += (_, __) => vm.Dispose(); // ★ 終了時に停止
+            this.Closed += (_, __) => vm?.Dispose();
         }
+
     }
+
 }

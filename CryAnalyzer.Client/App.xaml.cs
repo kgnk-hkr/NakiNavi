@@ -1,13 +1,23 @@
-﻿using System.IO;
+﻿// App.xaml.cs
 using System.Windows;
-using CryAnalyzer.Client.Data;
 
-public partial class App : Application
+namespace CryAnalyzer.Client
 {
-    protected override void OnStartup(StartupEventArgs e)
+    public partial class App : Application
     {
-        base.OnStartup(e);
-        var baseDir = System.AppContext.BaseDirectory;
-        AppDb.Init(Path.Combine(baseDir, "cryanalyzer.db"));
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            // どこで例外が出ても必ず表示して止めない
+            this.DispatcherUnhandledException += (s, ev) =>
+            {
+                MessageBox.Show(ev.Exception.ToString(), "Unhandled UI Exception");
+                ev.Handled = true;
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) =>
+            {
+                MessageBox.Show(ev.ExceptionObject?.ToString() ?? "Unknown", "Unhandled Non-UI Exception");
+            };
+            base.OnStartup(e);
+        }
     }
 }
