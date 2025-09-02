@@ -4,149 +4,263 @@
         Title="CryAnalyzer"
         Height="600"
         Width="480"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Yu Gothic UI"
+        Background="{DynamicResource AppBackgroundBrush}">
+
+  <!-- ==================== Resources ==================== -->
   <Window.Resources>
+
+    <!-- 画像（実行フォルダから読む：.csproj で Content+出力コピー） -->
     <BitmapImage x:Key="ImgOkurumi"
                  UriSource="pack://siteoforigin:,,,/Images/akachan_okurumi.png"/>
     <BitmapImage x:Key="ImgCry"
                  UriSource="pack://siteoforigin:,,,/Images/akachan_cry.png"/>
 
-    <Style x:Key="BabyImageStyle"
-        TargetType="Image">
-      <Setter Property="Source"
-          Value="{StaticResource ImgOkurumi}"/>
+    <!-- 泣き状態で画像を切替（IsCrying=true の間は泣き顔） -->
+    <Style x:Key="BabyImageStyle" TargetType="Image">
+      <Setter Property="Source" Value="{StaticResource ImgOkurumi}"/>
       <Style.Triggers>
-        <DataTrigger Binding="{Binding IsCrying}"
-            Value="True">
-          <Setter Property="Source"
-              Value="{StaticResource ImgCry}"/>
+        <DataTrigger Binding="{Binding IsCrying}" Value="True">
+          <Setter Property="Source" Value="{StaticResource ImgCry}"/>
         </DataTrigger>
       </Style.Triggers>
     </Style>
+
+    <!-- === Palette (pastel & pop) === -->
+    <Color x:Key="ClrPrimary">#FF6BD6</Color>      <!-- ポップなピンク -->
+    <Color x:Key="ClrPrimaryDark">#E255BF</Color>
+    <Color x:Key="ClrSecondary">#6BCBFF</Color>    <!-- 空色 -->
+    <Color x:Key="ClrSurface">#FFF9FE</Color>      <!-- 薄ピンク白 -->
+    <Color x:Key="ClrCard">#FFFFFF</Color>
+    <Color x:Key="ClrText">#222222</Color>
+    <Color x:Key="ClrSubText">#666666</Color>
+
+    <SolidColorBrush x:Key="BrushPrimary" Color="{StaticResource ClrPrimary}"/>
+    <SolidColorBrush x:Key="BrushPrimaryDark" Color="{StaticResource ClrPrimaryDark}"/>
+    <SolidColorBrush x:Key="BrushSecondary" Color="{StaticResource ClrSecondary}"/>
+    <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ClrSurface}"/>
+    <SolidColorBrush x:Key="BrushCard" Color="{StaticResource ClrCard}"/>
+    <SolidColorBrush x:Key="BrushText" Color="{StaticResource ClrText}"/>
+    <SolidColorBrush x:Key="BrushSubText" Color="{StaticResource ClrSubText}"/>
+
+    <!-- Window 背景（やわらかいグラデーション） -->
+    <LinearGradientBrush x:Key="AppBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#FFFDFEFF" Offset="0"/>
+      <GradientStop Color="#FFF6FAFF" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- 見出し -->
+    <Style x:Key="TitleText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource BrushText}"/>
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+    </Style>
+
+    <!-- カード -->
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource BrushCard}"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="BorderBrush" Value="#E9E9F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="16"/>
+      <Setter Property="Effect">
+        <Setter.Value>
+          <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.18"/>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Button（全ボタン：丸く＆ふわっと） -->
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="{StaticResource BrushSecondary}"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}"
+                    CornerRadius="22" SnapsToDevicePixels="True">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Margin="10,2"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource BrushPrimary}"/>
+                <Setter TargetName="bd" Property="Effect">
+                  <Setter.Value>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="0" Opacity="0.22"/>
+                  </Setter.Value>
+                </Setter>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource BrushPrimaryDark}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- 目立たせたいボタン（保存など） -->
+    <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{StaticResource BrushPrimary}"/>
+    </Style>
+
+    <!-- 下部ナビ専用（幅広 pill） -->
+    <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#E9F4FF"/>
+      <Setter Property="Foreground" Value="#114A84"/>
+      <Setter Property="Padding" Value="10,10"/>
+    </Style>
+
+    <!-- ComboBox（角丸） -->
+    <Style TargetType="ComboBox">
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <Border x:Name="border" Background="White" BorderBrush="#E1E1E8" BorderThickness="1" CornerRadius="14"/>
+              <DockPanel>
+                <ContentPresenter Margin="10,2,32,2" VerticalAlignment="Center"
+                                  Content="{TemplateBinding SelectionBoxItem}"/>
+                <Path DockPanel.Dock="Right" Margin="0,0,12,0" VerticalAlignment="Center"
+                      Data="M 0 0 L 8 0 L 4 5 Z" Fill="{StaticResource BrushSubText}" Width="8" Height="5"/>
+              </DockPanel>
+              <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                     AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                <Border Background="White" CornerRadius="12" BorderBrush="#E1E1E8" BorderThickness="1">
+                  <ScrollViewer>
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.6"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- ListBoxItem（角丸の選択色） -->
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="6,4"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="bd" CornerRadius="10" Background="Transparent">
+              <ContentPresenter Margin="8,2"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="#FFF0FA"/>
+                <Setter Property="Foreground" Value="{StaticResource BrushText}"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="#F5FBFF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
   </Window.Resources>
+  <!-- ================== /Resources ================== -->
+
   <Grid Margin="16">
 
     <!-- レイアウト行：ヘッダー / コンテンツ / フッターナビ / 最下段ログ -->
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
-      <!-- ヘッダー（常に表示） -->
       <RowDefinition Height="*"/>
-      <!-- ページ本体（切替） -->
       <RowDefinition Height="Auto"/>
-      <!-- フッターナビ（切替ボタン） -->
       <RowDefinition Height="Auto"/>
-      <!-- 一番下のログ(Status) -->
     </Grid.RowDefinitions>
 
-    <!-- 1) ヘッダー（常に表示） -->
+    <!-- 1) ヘッダー -->
     <TextBlock Grid.Row="0"
                Text="泣き声記録"
-               FontSize="20"
-               FontWeight="Bold"
-               HorizontalAlignment="Center"
+               Style="{StaticResource TitleText}"
                Margin="0,0,0,12"/>
 
-    <!-- 2) ページ本体（各ページに Style + DataTrigger で Visibility 切替） -->
+    <!-- 2) ページ本体 -->
     <Grid Grid.Row="1">
 
       <!-- ========== Home ページ ========== -->
-      <StackPanel x:Name="HomePage"
-                  Margin="0,0,0,8">
+      <StackPanel x:Name="HomePage" Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
-            <Setter Property="Visibility"
-                    Value="Collapsed"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
-              <DataTrigger Binding="{Binding CurrentPage}"
-                           Value="Home">
-                <Setter Property="Visibility"
-                        Value="Visible"/>
+              <DataTrigger Binding="{Binding CurrentPage}" Value="Home">
+                <Setter Property="Visibility" Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
         </StackPanel.Style>
 
-        <!-- 状態カード（予測もここに入れる） -->
-        <Border Background="#FFF9F4"
-                BorderBrush="#DDD"
-                BorderThickness="1"
-                CornerRadius="8"
-                Padding="16"
-                Margin="0,0,0,12">
+        <!-- 状態カード -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
           <StackPanel>
             <TextBlock Text="{Binding StateText}"
-                       FontSize="18"
-                       FontWeight="Bold"
-                       Margin="0,0,0,8"/>
+                       FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
             <StackPanel Orientation="Horizontal">
-              <TextBlock Text="予測："
-                         FontSize="16"
-                         FontWeight="Bold"
-                         VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding LatestPrediction}"
-                         FontSize="16"
-                         Margin="8,0,0,0"
-                         VerticalAlignment="Center"/>
+              <TextBlock Text="予測：" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding LatestPrediction}" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
           </StackPanel>
         </Border>
 
-        <!-- 画像 1枚で Source を切り替え -->
-        <Image
-          Width="200"
-          Height="200"
-          HorizontalAlignment="Center"
-          Margin="0,10"
-          Style="{StaticResource BabyImageStyle}"/>
-
+        <!-- 画像（泣き状態で切替） -->
+        <Image Width="200" Height="200" HorizontalAlignment="Center" Margin="0,10"
+               Style="{StaticResource BabyImageStyle}"/>
       </StackPanel>
 
       <!-- ========== Log ページ ========== -->
-      <StackPanel x:Name="LogPage"
-                  Margin="0,0,0,8">
+      <StackPanel x:Name="LogPage" Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
-            <Setter Property="Visibility"
-                    Value="Collapsed"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
-              <DataTrigger Binding="{Binding CurrentPage}"
-                           Value="Log">
-                <Setter Property="Visibility"
-                        Value="Visible"/>
+              <DataTrigger Binding="{Binding CurrentPage}" Value="Log">
+                <Setter Property="Visibility" Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
         </StackPanel.Style>
 
-        <TextBlock Text="最近の検出"
-                   FontSize="16"
-                   FontWeight="Bold"/>
-        <ListBox ItemsSource="{Binding Events}"
-                 SelectedItem="{Binding SelectedEvent}"
-                 Height="250"
-                 Margin="0,6,0,0">
+        <TextBlock Text="最近の検出" FontSize="16" FontWeight="Bold"/>
+        <ListBox ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}"
+                 Height="250" Margin="0,6,0,0">
           <ListBox.ItemTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding StartUtc, StringFormat={}{0:MM/dd HH:mm:ss}}"
-                           Width="110"
-                           Margin="0,0,8,0"/>
+                           Width="110" Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EndUtc, StringFormat={}{0:HH:mm:ss}}"
-                           Width="80"
-                           Margin="0,0,8,0"/>
-                <TextBlock Text="{Binding PredictedCause}"
-                           Foreground="Gray"
-                           Margin="0,0,8,0"/>
-                <TextBlock Text="{Binding PredictedScore, StringFormat={}{0:P0}}"
-                           Foreground="DarkGray"
-                           Margin="0,0,8,0"/>
-                <TextBlock Text="|"
-                           Foreground="LightGray"
-                           Margin="0,0,8,0"/>
+                           Width="80" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding PredictedCause}" Foreground="Gray" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding PredictedScore, StringFormat={}{0:P0}}" Foreground="DarkGray" Margin="0,0,8,0"/>
+                <TextBlock Text="|" Foreground="LightGray" Margin="0,0,8,0"/>
                 <TextBlock>
                   <TextBlock.Text>
-                    <Binding Path="LabeledCause"
-                             TargetNullValue="—"/>
+                    <Binding Path="LabeledCause" TargetNullValue="—"/>
                   </TextBlock.Text>
                 </TextBlock>
               </StackPanel>
@@ -154,88 +268,50 @@
           </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Orientation="Horizontal"
-                    Margin="0,6,0,0">
-          <Button Content="選択画像で予測テスト"
-                  Width="180"
-                  Command="{Binding TestPredictCommand}"/>
-          <Button Content="モデルを学習して公開"
-                  Width="180"
-                  Margin="12,0,0,0"
-                  Command="{Binding ForceTrainPublishCommand}"/>
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+          <Button Content="選択画像で予測テスト" Width="180" Command="{Binding TestPredictCommand}"/>
+          <Button Content="モデルを学習して公開" Width="180" Margin="12,0,0,0" Command="{Binding ForceTrainPublishCommand}"/>
         </StackPanel>
+
         <!-- ラベル入力 -->
-        <StackPanel Orientation="Horizontal"
-                    Margin="0,0,0,12">
-          <TextBlock Text="結果："
-                     FontSize="16"
-                     FontWeight="Bold"
-                     VerticalAlignment="Center"/>
-          <ComboBox ItemsSource="{Binding Causes}"
-                    SelectedItem="{Binding SelectedCause}"
-                    Width="160"
-                    Margin="8,0,0,0"/>
-          <Button Content="保存"
-                  Command="{Binding SaveLabelCommand}"
-                  Margin="8,0,0,0"
-                  Width="80"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+          <TextBlock Text="結果：" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+          <ComboBox ItemsSource="{Binding Causes}" SelectedItem="{Binding SelectedCause}" Width="160" Margin="8,0,0,0"/>
+          <Button Content="保存" Command="{Binding SaveLabelCommand}" Margin="8,0,0,0" Width="96"
+                  Style="{StaticResource AccentButton}"/>
         </StackPanel>
       </StackPanel>
 
       <!-- ========== Settings ページ ========== -->
-      <StackPanel x:Name="SettingsPage"
-                  Margin="0,0,0,8">
+      <StackPanel x:Name="SettingsPage" Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
-            <Setter Property="Visibility"
-                    Value="Collapsed"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
-              <DataTrigger Binding="{Binding CurrentPage}"
-                           Value="Settings">
-                <Setter Property="Visibility"
-                        Value="Visible"/>
+              <DataTrigger Binding="{Binding CurrentPage}" Value="Settings">
+                <Setter Property="Visibility" Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
         </StackPanel.Style>
 
-        <TextBlock Text="アプリ設定"
-                   FontSize="16"
-                   FontWeight="Bold"
-                   Margin="0,0,0,8"/>
+        <TextBlock Text="アプリ設定" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
         <TextBlock Text="ここにマイク感度や Azure キーの確認、学習閾値などの設定UIを配置できます。"
-                   Foreground="Gray"
-                   TextWrapping="Wrap"/>
+                   Foreground="Gray" TextWrapping="Wrap"/>
       </StackPanel>
 
     </Grid>
 
-    <!-- 3) フッターナビ（ページ切替ボタンを下部に固定） -->
-    <DockPanel Grid.Row="2"
-               LastChildFill="False"
-               Margin="0,8,0,8">
-      <StackPanel Orientation="Horizontal"
-                  HorizontalAlignment="Center"
-                  DockPanel.Dock="Bottom">
-        <Button Content="ホーム"
-                Width="100"
-                Margin="6,0"
-                Command="{Binding GoHomeCommand}"/>
-        <Button Content="ログ"
-                Width="100"
-                Margin="6,0"
-                Command="{Binding GoLogCommand}"/>
-        <Button Content="設定"
-                Width="100"
-                Margin="6,0"
-                Command="{Binding GoSettingsCommand}"/>
+    <!-- 3) フッターナビ -->
+    <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,8,0,8">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" DockPanel.Dock="Bottom">
+        <Button Content="ホーム"   Width="120" Margin="6,0" Style="{StaticResource NavButton}" Command="{Binding GoHomeCommand}"/>
+        <Button Content="ログ"     Width="120" Margin="6,0" Style="{StaticResource NavButton}" Command="{Binding GoLogCommand}"/>
+        <!-- <Button Content="設定"     Width="120" Margin="6,0" Style="{StaticResource NavButton}" Command="{Binding GoSettingsCommand}"/> -->
       </StackPanel>
     </DockPanel>
 
-    <!-- 4) 一番下のログ（常に表示・最下段） -->
-    <TextBlock Grid.Row="3"
-               Text="{Binding Status}"
-               Foreground="Gray"
-               FontSize="12"/>
+    <!-- 4) 一番下のログ -->
+    <TextBlock Grid.Row="3" Text="{Binding Status}" Foreground="Gray" FontSize="12"/>
   </Grid>
 </Window>
