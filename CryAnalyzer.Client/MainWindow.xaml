@@ -16,8 +16,8 @@
       <Setter Property="Source"
           Value="{StaticResource ImgOkurumi}"/>
       <Style.Triggers>
-        <DataTrigger Binding="{Binding LatestPrediction}"
-            Value="泣き">
+        <DataTrigger Binding="{Binding IsCrying}"
+            Value="True">
           <Setter Property="Source"
               Value="{StaticResource ImgCry}"/>
         </DataTrigger>

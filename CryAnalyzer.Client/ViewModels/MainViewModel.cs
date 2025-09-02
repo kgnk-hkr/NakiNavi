@@ -15,13 +15,16 @@ namespace CryAnalyzer.Client.ViewModels
     {
         // ====== コレクション / バインディング ======
         public ObservableCollection<CryEvent> Events { get; } = new();
-        public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "その他","NotCry" };
+        public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "その他", "NotCry" };
 
         [ObservableProperty] private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;
         [ObservableProperty] private CryEvent? selectedEvent;
         [ObservableProperty] private bool isTraining;
         [ObservableProperty] private string currentPage = "Home";
+
+        // ★ 追加：泣いている間だけ true（画像切替に使用）
+        [ObservableProperty] private bool isCrying;
 
         [RelayCommand] private void GoHome() => CurrentPage = "Home";
         [RelayCommand] private void GoLog() => CurrentPage = "Log";
@@ -33,12 +36,12 @@ namespace CryAnalyzer.Client.ViewModels
         // ====== 検知器 / 予測器 ======
         private CryDetector? detector;
         private AzureSpecPredictor? predictor; // ★ Azure Custom Vision クライアント
-        private AzureSpecTrainer? trainer;   // ★ 追加：学習側
+        private AzureSpecTrainer? trainer;     // ★ 学習側
 
         public MainViewModel()
         {
-            InitPredictor();   // ★ 予測器の初期化（環境変数から読む）
-            InitTrainer();     // ★ 追加
+            InitPredictor();   // 予測器の初期化（環境変数から読む）
+            InitTrainer();     // 学習側の初期化
             StartMonitoring(); // 監視（録音検知）を開始
         }
 
@@ -47,13 +50,13 @@ namespace CryAnalyzer.Client.ViewModels
         {
             try
             {
-                var predKey = Environment.GetEnvironmentVariable("CV_PRED_KEY") ?? "";
-                var endpoint = Environment.GetEnvironmentVariable("CV_PRED_ENDPOINT") ?? "";
-                var projId = Environment.GetEnvironmentVariable("CV_PROJECT_ID") ?? "";
-                var pubName = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
+                var predKey  = Environment.GetEnvironmentVariable("CV_PRED_KEY")      ?? "";
+                var endpoint = Environment.GetEnvironmentVariable("CV_PRED_ENDPOINT")  ?? "";
+                var projId   = Environment.GetEnvironmentVariable("CV_PROJECT_ID")     ?? "";
+                var pubName  = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
 
                 // 画面に状況を出す（キーは頭4桁だけ）
-                string keyHead = predKey.Length >= 4 ? predKey.Substring(0, 4) : "(none)";
+                string keyHead = predKey.Length >= 4 ? predKey[..4] : "(none)";
                 Status = $"予測器: 読み込み中 endpoint={endpoint} project={projId} model={pubName} key={keyHead}***";
                 OnPropertyChanged(nameof(StateText));
 
@@ -99,11 +102,12 @@ namespace CryAnalyzer.Client.ViewModels
 
                 detector.CryDetected += OnCryDetected;
 
-                // 泣き始め/泣き終わりで状態表示を変更
+                // 泣き始め/泣き終わりで状態表示とフラグを更新（画像切替はこの IsCrying を参照）
                 detector.CryStarted += () =>
                 {
                     App.Current.Dispatcher.Invoke(() =>
                     {
+                        IsCrying = true;                // ← 追加
                         Status = "泣いてます";
                         OnPropertyChanged(nameof(StateText));
                     });
@@ -114,6 +118,7 @@ namespace CryAnalyzer.Client.ViewModels
                     {
                         // グレース: 0.6秒後に監視中へ（連続検出でガチャつかないように）
                         await Task.Delay(600);
+                        IsCrying = false;               // ← 追加
                         Status = "監視中（マイク）";
                         OnPropertyChanged(nameof(StateText));
                     });
@@ -136,8 +141,8 @@ namespace CryAnalyzer.Client.ViewModels
         {
             try
             {
-                string audioFolder = Path.Combine(System.AppContext.BaseDirectory, "Data", "audio");
-                string specFolder = Path.Combine(System.AppContext.BaseDirectory, "Data", "spec");
+                string audioFolder = Path.Combine(AppContext.BaseDirectory, "Data", "audio");
+                string specFolder  = Path.Combine(AppContext.BaseDirectory, "Data", "spec");
 
                 // 1) WAV 保存
                 string wavPath = AudioSaver.SaveWav(samples, 16000, audioFolder);
@@ -154,14 +159,14 @@ namespace CryAnalyzer.Client.ViewModels
                 var ev = new CryEvent
                 {
                     StartUtc = start,
-                    EndUtc = end,
+                    EndUtc   = end,
                     PredictedCause = "Unknown",
                     PredictedScore = null,
                     AudioPath = wavPath.StartsWith("ERROR") ? "" : wavPath,
                     SpecImagePath = specPath
                 };
 
-                // 4) まずUIに出す（すぐ見えるように）
+                // 4) まずUIに出す
                 App.Current.Dispatcher.Invoke(() =>
                 {
                     Events.Add(ev);
@@ -173,44 +178,44 @@ namespace CryAnalyzer.Client.ViewModels
                 if (!string.IsNullOrWhiteSpace(specPath) && predictor is not null)
                 {
                     Task.Run(async () =>
-{
-    try
-    {
-        App.Current.Dispatcher.Invoke(() =>
-        {
-            Status = "予測中…";
-            OnPropertyChanged(nameof(StateText));
-        });
+                    {
+                        try
+                        {
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                Status = "予測中…";
+                                OnPropertyChanged(nameof(StateText));
+                            });
 
-        var (label, score) = await predictor!.PredictAsync(specPath);
-        ev.PredictedCause = label;
-        ev.PredictedScore = score;
+                            var (label, score) = await predictor!.PredictAsync(specPath);
+                            ev.PredictedCause = label;
+                            ev.PredictedScore = score;
 
-        App.Current.Dispatcher.Invoke(() =>
-        {
-            Status = $"予測OK: {label} ({score:P0})";
-            OnPropertyChanged(nameof(LatestPrediction));
-        });
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                Status = $"予測OK: {label} ({score:P0})";
+                                OnPropertyChanged(nameof(LatestPrediction));
+                            });
 
-        AppDb.InsertEvent(ev);
-    }
-    catch (Exception ex)
-    {
-        // 代表的エラーのヒントを付けて表示
-        var msg = ex.Message;
-        if (msg.Contains("401") || msg.Contains("403"))
-            msg += "（Key/Endpoint または Publish先Predictionの紐付けを確認）";
-        if (msg.Contains("404"))
-            msg += "（ProjectId / PublishedName が一致しているか確認）";
+                            AppDb.InsertEvent(ev);
+                        }
+                        catch (Exception ex)
+                        {
+                            // 代表的エラーのヒントを付けて表示
+                            var msg = ex.Message;
+                            if (msg.Contains("401") || msg.Contains("403"))
+                                msg += "（Key/Endpoint または Publish先Predictionの紐付けを確認）";
+                            if (msg.Contains("404"))
+                                msg += "（ProjectId / PublishedName が一致しているか確認）";
 
-        App.Current.Dispatcher.Invoke(() =>
-        {
-            Status = "予測エラー: " + msg;
-            OnPropertyChanged(nameof(StateText));
-        });
-        AppDb.InsertEvent(ev); // 予測失敗でもイベントは保存
-    }
-});
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                Status = "予測エラー: " + msg;
+                                OnPropertyChanged(nameof(StateText));
+                            });
+                            AppDb.InsertEvent(ev); // 予測失敗でもイベントは保存
+                        }
+                    });
                 }
                 else
                 {
@@ -250,7 +255,7 @@ namespace CryAnalyzer.Client.ViewModels
 
                     // 3) 枚数が閾値に達したら自動で Train → Publish
                     Status = "学習判定中…";
-                    await trainer.TrainIfNeededAsync();   // ★ 重要：await する
+                    await trainer.TrainIfNeededAsync();   // await する
                     Status = "アップロード完了（必要なら学習/公開も完了）";
                 }
                 else
@@ -294,22 +299,22 @@ namespace CryAnalyzer.Client.ViewModels
             }
         }
 
-        // ----------------トレーナ初期化メソッド----------------
+        // ---------------- トレーナ初期化 ----------------
         private void InitTrainer()
         {
             try
             {
-                var trainKey = Environment.GetEnvironmentVariable("CV_TRAIN_KEY") ?? "";
-                var trainEp = Environment.GetEnvironmentVariable("CV_TRAIN_ENDPOINT") ?? "";
-                var projId = Environment.GetEnvironmentVariable("CV_PROJECT_ID") ?? "";
-                var pubName = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
-                var predResId = Environment.GetEnvironmentVariable("CV_PRED_RESOURCE_ID") ?? ""; // ★ 追加
+                var trainKey  = Environment.GetEnvironmentVariable("CV_TRAIN_KEY")       ?? "";
+                var trainEp   = Environment.GetEnvironmentVariable("CV_TRAIN_ENDPOINT")   ?? "";
+                var projId    = Environment.GetEnvironmentVariable("CV_PROJECT_ID")       ?? "";
+                var pubName   = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME")   ?? "";
+                var predResId = Environment.GetEnvironmentVariable("CV_PRED_RESOURCE_ID") ?? "";
 
                 if (!string.IsNullOrWhiteSpace(trainKey) &&
-             !string.IsNullOrWhiteSpace(trainEp) &&
-             !string.IsNullOrWhiteSpace(projId) &&
-             !string.IsNullOrWhiteSpace(pubName) &&
-             !string.IsNullOrWhiteSpace(predResId))
+                    !string.IsNullOrWhiteSpace(trainEp) &&
+                    !string.IsNullOrWhiteSpace(projId) &&
+                    !string.IsNullOrWhiteSpace(pubName) &&
+                    !string.IsNullOrWhiteSpace(predResId))
                 {
                     trainer = new AzureSpecTrainer(
                         trainKey, trainEp, projId, pubName, predResId,
