@@ -15,7 +15,7 @@ namespace CryAnalyzer.Client.ViewModels
     {
         // ====== コレクション / バインディング ======
         public ObservableCollection<CryEvent> Events { get; } = new();
-        public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "その他" };
+        public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "その他","NotCry" };
 
         [ObservableProperty] private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;

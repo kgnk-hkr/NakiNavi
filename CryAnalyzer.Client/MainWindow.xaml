@@ -9,15 +9,19 @@
 
     <!-- レイアウト行：ヘッダー / コンテンツ / フッターナビ / 最下段ログ -->
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/> <!-- ヘッダー（常に表示） -->
-      <RowDefinition Height="*"/>    <!-- ページ本体（切替） -->
-      <RowDefinition Height="Auto"/> <!-- フッターナビ（切替ボタン） -->
-      <RowDefinition Height="Auto"/> <!-- 一番下のログ(Status) -->
+      <RowDefinition Height="Auto"/>
+      <!-- ヘッダー（常に表示） -->
+      <RowDefinition Height="*"/>
+      <!-- ページ本体（切替） -->
+      <RowDefinition Height="Auto"/>
+      <!-- フッターナビ（切替ボタン） -->
+      <RowDefinition Height="Auto"/>
+      <!-- 一番下のログ(Status) -->
     </Grid.RowDefinitions>
 
     <!-- 1) ヘッダー（常に表示） -->
     <TextBlock Grid.Row="0"
-               Text="泣き声記録（ホーム）"
+               Text="泣き声記録"
                FontSize="20"
                FontWeight="Bold"
                HorizontalAlignment="Center"
@@ -27,13 +31,17 @@
     <Grid Grid.Row="1">
 
       <!-- ========== Home ページ ========== -->
-      <StackPanel x:Name="HomePage" Margin="0,0,0,8">
+      <StackPanel x:Name="HomePage"
+          Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
-            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Visibility"
+                Value="Collapsed"/>
             <Style.Triggers>
-              <DataTrigger Binding="{Binding CurrentPage}" Value="Home">
-                <Setter Property="Visibility" Value="Visible"/>
+              <DataTrigger Binding="{Binding CurrentPage}"
+                  Value="Home">
+                <Setter Property="Visibility"
+                    Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -64,31 +72,21 @@
           </StackPanel>
         </Border>
 
-        <!-- ラベル入力 -->
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-          <TextBlock Text="結果："
-                     FontSize="16"
-                     FontWeight="Bold"
-                     VerticalAlignment="Center"/>
-          <ComboBox ItemsSource="{Binding Causes}"
-                    SelectedItem="{Binding SelectedCause}"
-                    Width="160"
-                    Margin="8,0,0,0"/>
-          <Button Content="保存"
-                  Command="{Binding SaveLabelCommand}"
-                  Margin="8,0,0,0"
-                  Width="80"/>
-        </StackPanel>
+
       </StackPanel>
 
       <!-- ========== Log ページ ========== -->
-      <StackPanel x:Name="LogPage" Margin="0,0,0,8">
+      <StackPanel x:Name="LogPage"
+          Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
-            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Visibility"
+                Value="Collapsed"/>
             <Style.Triggers>
-              <DataTrigger Binding="{Binding CurrentPage}" Value="Log">
-                <Setter Property="Visibility" Value="Visible"/>
+              <DataTrigger Binding="{Binding CurrentPage}"
+                  Value="Log">
+                <Setter Property="Visibility"
+                    Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -105,17 +103,24 @@
             <DataTemplate>
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding StartUtc, StringFormat={}{0:MM/dd HH:mm:ss}}"
-                           Width="110" Margin="0,0,8,0"/>
+                           Width="110"
+                    Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding EndUtc, StringFormat={}{0:HH:mm:ss}}"
-                           Width="80" Margin="0,0,8,0"/>
+                           Width="80"
+                    Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding PredictedCause}"
-                           Foreground="Gray" Margin="0,0,8,0"/>
+                           Foreground="Gray"
+                    Margin="0,0,8,0"/>
                 <TextBlock Text="{Binding PredictedScore, StringFormat={}{0:P0}}"
-                           Foreground="DarkGray" Margin="0,0,8,0"/>
-                <TextBlock Text="|" Foreground="LightGray" Margin="0,0,8,0"/>
+                           Foreground="DarkGray"
+                    Margin="0,0,8,0"/>
+                <TextBlock Text="|"
+                    Foreground="LightGray"
+                    Margin="0,0,8,0"/>
                 <TextBlock>
                   <TextBlock.Text>
-                    <Binding Path="LabeledCause" TargetNullValue="—"/>
+                    <Binding Path="LabeledCause"
+                        TargetNullValue="—"/>
                   </TextBlock.Text>
                 </TextBlock>
               </StackPanel>
@@ -123,24 +128,46 @@
           </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <StackPanel Orientation="Horizontal"
+            Margin="0,6,0,0">
           <Button Content="選択画像で予測テスト"
                   Width="180"
                   Command="{Binding TestPredictCommand}"/>
           <Button Content="モデルを学習して公開"
-                  Width="180" Margin="12,0,0,0"
+                  Width="180"
+              Margin="12,0,0,0"
                   Command="{Binding ForceTrainPublishCommand}"/>
+        </StackPanel>
+        <!-- ラベル入力 -->
+        <StackPanel Orientation="Horizontal"
+            Margin="0,0,0,12">
+          <TextBlock Text="結果："
+                     FontSize="16"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center"/>
+          <ComboBox ItemsSource="{Binding Causes}"
+                    SelectedItem="{Binding SelectedCause}"
+                    Width="160"
+                    Margin="8,0,0,0"/>
+          <Button Content="保存"
+                  Command="{Binding SaveLabelCommand}"
+                  Margin="8,0,0,0"
+                  Width="80"/>
         </StackPanel>
       </StackPanel>
 
       <!-- ========== Settings ページ ========== -->
-      <StackPanel x:Name="SettingsPage" Margin="0,0,0,8">
+      <StackPanel x:Name="SettingsPage"
+          Margin="0,0,0,8">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
-            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Visibility"
+                Value="Collapsed"/>
             <Style.Triggers>
-              <DataTrigger Binding="{Binding CurrentPage}" Value="Settings">
-                <Setter Property="Visibility" Value="Visible"/>
+              <DataTrigger Binding="{Binding CurrentPage}"
+                  Value="Settings">
+                <Setter Property="Visibility"
+                    Value="Visible"/>
               </DataTrigger>
             </Style.Triggers>
           </Style>
@@ -151,17 +178,31 @@
                    FontWeight="Bold"
                    Margin="0,0,0,8"/>
         <TextBlock Text="ここにマイク感度や Azure キーの確認、学習閾値などの設定UIを配置できます。"
-                   Foreground="Gray" TextWrapping="Wrap"/>
+                   Foreground="Gray"
+            TextWrapping="Wrap"/>
       </StackPanel>
 
     </Grid>
 
     <!-- 3) フッターナビ（ページ切替ボタンを下部に固定） -->
-    <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,8,0,8">
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" DockPanel.Dock="Bottom">
-        <Button Content="ホーム" Width="100" Margin="6,0" Command="{Binding GoHomeCommand}"/>
-        <Button Content="ログ"   Width="100" Margin="6,0" Command="{Binding GoLogCommand}"/>
-        <Button Content="設定"   Width="100" Margin="6,0" Command="{Binding GoSettingsCommand}"/>
+    <DockPanel Grid.Row="2"
+        LastChildFill="False"
+        Margin="0,8,0,8">
+      <StackPanel Orientation="Horizontal"
+          HorizontalAlignment="Center"
+          DockPanel.Dock="Bottom">
+        <Button Content="ホーム"
+            Width="100"
+            Margin="6,0"
+            Command="{Binding GoHomeCommand}"/>
+        <Button Content="ログ"
+            Width="100"
+            Margin="6,0"
+            Command="{Binding GoLogCommand}"/>
+        <Button Content="設定"
+            Width="100"
+            Margin="6,0"
+            Command="{Binding GoSettingsCommand}"/>
       </StackPanel>
     </DockPanel>
 
