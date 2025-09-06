@@ -42,7 +42,7 @@ namespace CryAnalyzer.Client.ViewModels
         {
             InitPredictor();   // 予測器の初期化（環境変数から読む）
             InitTrainer();     // 学習側の初期化
-            StartMonitoring(); // 監視（録音検知）を開始
+            StartMonitoring(); // 見守り（録音検知）を開始
         }
 
         // ---------------- 予測器の初期化 ----------------
@@ -83,7 +83,7 @@ namespace CryAnalyzer.Client.ViewModels
             }
         }
 
-        // ---------------- 監視開始（自動） ----------------
+        // ---------------- 見守り開始（自動） ----------------
         private void StartMonitoring()
         {
             try
@@ -116,21 +116,21 @@ namespace CryAnalyzer.Client.ViewModels
                 {
                     App.Current.Dispatcher.Invoke(async () =>
                     {
-                        // グレース: 0.6秒後に監視中へ（連続検出でガチャつかないように）
+                        // グレース: 0.6秒後に見守り中へ（連続検出でガチャつかないように）
                         await Task.Delay(600);
                         IsCrying = false;               // ← 追加
-                        Status = "監視中（マイク）";
+                        Status = "見守り中";
                         OnPropertyChanged(nameof(StateText));
                     });
                 };
 
                 detector.Start();
-                Status = "監視中（マイク）";
+                Status = "見守り中";
                 OnPropertyChanged(nameof(StateText));
             }
             catch (Exception ex)
             {
-                Status = "監視開始エラー: " + ex.Message +
+                Status = "見守り開始エラー: " + ex.Message +
                          "\nWindows設定→プライバシー→マイク権限を確認してください。";
                 OnPropertyChanged(nameof(StateText));
             }
