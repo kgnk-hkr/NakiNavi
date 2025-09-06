@@ -120,40 +120,78 @@
     <Setter Property="Padding" Value="10,10"/>
   </Style>
 
-  <!-- ComboBox（角丸） -->
-  <Style TargetType="ComboBox">
-    <Setter Property="Padding" Value="8,4"/>
-    <Setter Property="FontSize" Value="14"/>
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ComboBox">
-          <Grid>
-            <Border x:Name="border" Background="White" BorderBrush="#FFEBD9C7" BorderThickness="1" CornerRadius="14"/>
-            <DockPanel>
-              <ContentPresenter Margin="10,2,32,2" VerticalAlignment="Center"
-                                Content="{TemplateBinding SelectionBoxItem}"/>
-              <Path DockPanel.Dock="Right" Margin="0,0,12,0" VerticalAlignment="Center"
-                    Data="M 0 0 L 8 0 L 4 5 Z" Fill="{StaticResource BrushSubText}" Width="8" Height="5"/>
-            </DockPanel>
-            <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
-                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
-              <Border Background="White" CornerRadius="12" BorderBrush="#FFEBD9C7" BorderThickness="1">
-                <ScrollViewer><ItemsPresenter/></ScrollViewer>
-              </Border>
-            </Popup>
-          </Grid>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.6"/>
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
+<!-- フラットな ComboBox（外枠なし） -->
+<Style x:Key="FlatCombo" TargetType="{x:Type ComboBox}">
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderBrush" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="OverridesDefaultStyle" Value="True"/>
+  <Setter Property="Padding" Value="8,4"/>
+  <Setter Property="FontSize" Value="14"/>
+
+  <Setter Property="Template">
+    <Setter.Value>
+      <ControlTemplate TargetType="{x:Type ComboBox}">
+        <Grid Background="Transparent" SnapsToDevicePixels="True">
+          <!-- 開閉ボタン（中の見た目だけ描く） -->
+          <ToggleButton x:Name="ToggleButton"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        Focusable="False"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ClickMode="Press"
+                        IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
+                                    RelativeSource={RelativeSource TemplatedParent}}">
+            <!-- 中身：白い pill。丸くしないなら後で CornerRadius を 4 に下げてOK -->
+            <Border x:Name="pill"
+                    Background="White"
+                    BorderBrush="#FFEBD9C7"
+                    BorderThickness="1"
+                    CornerRadius="12">
+              <DockPanel>
+                <ContentPresenter Margin="10,2,28,2"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding SelectionBoxItem}"/>
+                <Path DockPanel.Dock="Right" Margin="0,0,10,0"
+                      VerticalAlignment="Center"
+                      Data="M 0 0 L 8 0 L 4 5 Z"
+                      Fill="{StaticResource BrushSubText}"
+                      Width="8" Height="5"/>
+              </DockPanel>
+            </Border>
+          </ToggleButton>
+
+          <Popup x:Name="PART_Popup"
+                 Placement="Bottom"
+                 IsOpen="{TemplateBinding IsDropDownOpen}"
+                 StaysOpen="False"
+                 AllowsTransparency="True"
+                 PopupAnimation="Slide">
+            <Border Background="White"
+                    CornerRadius="10"
+                    BorderBrush="#FFEBD9C7"
+                    BorderThickness="1">
+              <ScrollViewer>
+                <ItemsPresenter/>
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+
+        <ControlTemplate.Triggers>
+          <Trigger SourceName="ToggleButton" Property="IsMouseOver" Value="True">
+            <Setter TargetName="pill" Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value="0.6"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>
+
 
   <!-- ListBoxItem（角丸の選択色） -->
   <Style TargetType="ListBoxItem">
@@ -303,32 +341,29 @@
 
         <StackPanel Orientation="Horizontal"
             Margin="0,6,0,0">
-          <Button Content="選択画像で予測テスト"
+          <!-- <Button Content="選択画像で予測テスト"
               Width="180"
               Command="{Binding TestPredictCommand}"/>
           <Button Content="モデルを学習して公開"
               Width="180"
               Margin="12,0,0,0"
-              Command="{Binding ForceTrainPublishCommand}"/>
+              Command="{Binding ForceTrainPublishCommand}"/> -->
         </StackPanel>
 
         <!-- ラベル入力 -->
-        <StackPanel Orientation="Horizontal"
-            Margin="0,0,0,12">
-          <TextBlock Text="結果："
-              FontSize="16"
-              FontWeight="Bold"
-              VerticalAlignment="Center"/>
-          <ComboBox ItemsSource="{Binding Causes}"
-              SelectedItem="{Binding SelectedCause}"
-              Width="160"
-              Margin="8,0,0,0"/>
-          <Button Content="保存"
-              Command="{Binding SaveLabelCommand}"
-              Margin="8,0,0,0"
-              Width="96"
-                  Style="{StaticResource AccentButton}"/>
-        </StackPanel>
+<StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+  <TextBlock Text="結果：" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+  <ComboBox ItemsSource="{Binding Causes}"
+            SelectedItem="{Binding SelectedCause, Mode=TwoWay}"
+            Width="160" Margin="8,0,0,0"
+            Style="{StaticResource FlatCombo}"
+            Background="Transparent" BorderBrush="Transparent" BorderThickness="0"/>
+  <Button Content="保存"
+          Command="{Binding SaveLabelCommand}"
+          Margin="8,0,0,0" Width="96"
+          Style="{StaticResource AccentButton}"/>
+</StackPanel>
+
       </StackPanel>
 
       <!-- ========== Settings ページ ========== -->
