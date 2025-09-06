@@ -355,7 +355,7 @@
   <TextBlock Text="結果：" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
   <ComboBox ItemsSource="{Binding Causes}"
             SelectedItem="{Binding SelectedCause, Mode=TwoWay}"
-            Width="160" Margin="8,0,0,0"
+            Width="100" Margin="8,0,0,0"
             Style="{StaticResource FlatCombo}"
             Background="Transparent" BorderBrush="Transparent" BorderThickness="0"/>
   <Button Content="保存"
