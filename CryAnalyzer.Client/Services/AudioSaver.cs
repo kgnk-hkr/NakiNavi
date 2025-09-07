@@ -21,23 +21,24 @@ namespace CryAnalyzer.Client.Services
                 if (!Directory.Exists(folder))
                     Directory.CreateDirectory(folder);
 
-                var name = "cry_" + DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".wav";
+                // ▼ JST でファイル名を付ける
+                var jst = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow,
+                           TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time"));
+                var name = "cry_" + jst.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".wav";
                 var path = Path.Combine(folder, name);
 
                 // 16-bit PCM を明示
                 var format = new WaveFormat(sampleRate, 16, 1);
                 using var writer = new WaveFileWriter(path, format);
 
-                // クランプ＆16bit 変換（-32768..32767）
-                for (int i = 0; i < samples.Length; i++)
+                foreach (var s in samples)
                 {
-                    var s = Math.Max(-1.0f, Math.Min(1.0f, samples[i]));
                     short v = (short)(s * short.MaxValue);
                     writer.WriteByte((byte)(v & 0xff));
                     writer.WriteByte((byte)((v >> 8) & 0xff));
                 }
 
-                return path; // 正常：保存先を返す
+                return path;
             }
             catch (Exception ex)
             {

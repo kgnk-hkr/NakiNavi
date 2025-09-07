@@ -41,9 +41,28 @@ namespace CryAnalyzer.Client.Services
 
         public event Action<DateTime, DateTime, float[]>? CryDetected;
 
-        // ★追加: 泣き始め/泣き終わりイベント（UIに状態を通知したいだけ）
-        public event Action? CryStarted;  // 区間開始直後に発火
-        public event Action? CryEnded;    // 区間終了直後に発火
+        // 泣き始め/泣き終わり（UI通知用）
+        public event Action? CryStarted;
+        public event Action? CryEnded;
+
+        // ▼ 追加: JST 変換ユーティリティ
+        private static readonly TimeZoneInfo JstTz = GetJstTimeZone();
+        private static TimeZoneInfo GetJstTimeZone()
+        {
+            try { return TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time"); } // Windows
+            catch (TimeZoneNotFoundException)
+            {
+                try { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo"); }      // Linux/macOS
+                catch (TimeZoneNotFoundException)
+                {
+                    return TimeZoneInfo.CreateCustomTimeZone("JST", TimeSpan.FromHours(9), "Tokyo", "Tokyo");
+                }
+            }
+        }
+        private static DateTime ToJst(DateTime utc)
+            => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), JstTz);
+        private static string ToJstString(DateTime utc)
+            => ToJst(utc).ToString("yyyy-MM-dd HH:mm:ss.fff 'JST'");
 
         public CryDetector(
             int deviceNumber = 0,
@@ -58,8 +77,8 @@ namespace CryAnalyzer.Client.Services
             double bandStartHz = 300.0,
             double bandEndHz = 1500.0,
             double bandEnergyThreshold = 2.5,
-            bool enableSpectrumCheck = false,     // まずは false で様子を見る
-            int bufferMs = 100                     // 100ms フレームで安定させる
+            bool enableSpectrumCheck = false,
+            int bufferMs = 100
         )
         {
             _rmsStartThreshold = Math.Clamp(rmsStartThresholdInt16, 0, 32767);
@@ -122,10 +141,9 @@ namespace CryAnalyzer.Client.Services
                     _aboveCnt = 0;
                     _belowCnt = 0;
 
-                    // ★追加: 泣き始め通知
-                    try { CryStarted?.Invoke(); } catch { /* ユーザーコード例外は握りつぶす */ }
+                    try { CryStarted?.Invoke(); } catch { /* ignore */ }
 
-                    Debug.WriteLine($"[CryDetector] START at {_cryStartUtc:O}, rms={rms:F0}");
+                    Debug.WriteLine($"[CryDetector] START at {ToJstString(_cryStartUtc!.Value)}, rms={rms:F0}");
                 }
             }
             else
@@ -136,32 +154,35 @@ namespace CryAnalyzer.Client.Services
                 // 長さ判定
                 double duration = (double)_segment.Count / _sampleRate;
 
-                // 1) 終了連続フレームが揃ったら終了
+                // 終了
                 if (_belowCnt >= _consecStopFrames || duration >= _maxDurationSec)
                 {
-                    var end = DateTime.UtcNow;
-                    var start = _cryStartUtc ?? end;
+                    var endUtc = DateTime.UtcNow;
+                    var startUtc = _cryStartUtc ?? endUtc;
 
                     bool longEnough = duration >= _minDurationSec;
                     bool spectrumOK = !_enableSpectrumCheck || HasBandEnergy(_segment);
 
+                    // ▼ ここがポイント：UIへは JST の DateTime を渡す
+                    var startJst = ToJst(startUtc);
+                    var endJst   = ToJst(endUtc);
+
                     if (longEnough && spectrumOK)
                     {
                         var seg = _segment.ToArray();
-                        try { CryDetected?.Invoke(start, end, seg); } catch { /* 安全のため */ }
-                        Debug.WriteLine($"[CryDetector] EMIT {duration:F2}s (rmsEnd={rms:F0}) seg={seg.Length}");
+                        try { CryDetected?.Invoke(startJst, endJst, seg); } catch { /* ignore */ }
+                        Debug.WriteLine($"[CryDetector] EMIT {duration:F2}s [start {startJst:yyyy-MM-dd HH:mm:ss.fff 'JST'} – end {endJst:yyyy-MM-dd HH:mm:ss.fff 'JST'}] (rmsEnd={rms:F0}) seg={seg.Length}");
                     }
                     else
                     {
-                        Debug.WriteLine($"[CryDetector] DROP long={longEnough} spec={spectrumOK} dur={duration:F2}s");
+                        Debug.WriteLine($"[CryDetector] DROP long={longEnough} spec={spectrumOK} dur={duration:F2}s [start {startJst:HH:mm:ss} – end {endJst:HH:mm:ss}]");
                     }
 
                     _isCrying = false;
                     _segment.Clear();
                     _belowCnt = 0;
 
-                    // ★追加: 泣き終わり通知
-                    try { CryEnded?.Invoke(); } catch { /* 安全のため */ }
+                    try { CryEnded?.Invoke(); } catch { /* ignore */ }
                 }
             }
         }
