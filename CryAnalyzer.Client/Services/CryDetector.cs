@@ -45,6 +45,10 @@ namespace CryAnalyzer.Client.Services
         public event Action? CryStarted;
         public event Action? CryEnded;
 
+        // 息継ぎとして許容する無音長（秒）と、その蓄積サンプル数
+        private readonly double _silenceMergeSec;
+        private int _silentSamples = 0;
+
         // ▼ 追加: JST 変換ユーティリティ
         private static readonly TimeZoneInfo JstTz = GetJstTimeZone();
         private static TimeZoneInfo GetJstTimeZone()
@@ -67,9 +71,9 @@ namespace CryAnalyzer.Client.Services
         public CryDetector(
             int deviceNumber = 0,
             int rmsStartThresholdInt16 = 1400,
-            int rmsStopThresholdInt16  = 1000,
+            int rmsStopThresholdInt16 = 1000,
             int consecutiveStartFrames = 3,
-            int consecutiveStopFrames  = 3,
+            int consecutiveStopFrames = 3,
             double minDurationSec = 0.25,
             double maxDurationSec = 8.0,
             int sampleRate = 16000,
@@ -78,13 +82,14 @@ namespace CryAnalyzer.Client.Services
             double bandEndHz = 1500.0,
             double bandEnergyThreshold = 2.5,
             bool enableSpectrumCheck = false,
-            int bufferMs = 100
+            int bufferMs = 100,
+            double silenceMergeSec = 0.40   // ★ 追加：短い無音は連結（0.30〜0.60推奨）
         )
         {
             _rmsStartThreshold = Math.Clamp(rmsStartThresholdInt16, 0, 32767);
-            _rmsStopThreshold  = Math.Clamp(rmsStopThresholdInt16,  0, _rmsStartThreshold);
+            _rmsStopThreshold = Math.Clamp(rmsStopThresholdInt16, 0, _rmsStartThreshold);
             _consecStartFrames = Math.Max(1, consecutiveStartFrames);
-            _consecStopFrames  = Math.Max(1, consecutiveStopFrames);
+            _consecStopFrames = Math.Max(1, consecutiveStopFrames);
             _minDurationSec = Math.Max(0, minDurationSec);
             _maxDurationSec = Math.Max(_minDurationSec + 0.1, maxDurationSec);
 
@@ -95,6 +100,7 @@ namespace CryAnalyzer.Client.Services
             _bandEnergyThreshold = bandEnergyThreshold;
 
             _enableSpectrumCheck = enableSpectrumCheck;
+            _silenceMergeSec = Math.Max(0, silenceMergeSec);  // ★ 追加
 
             _waveIn = new WaveInEvent
             {
@@ -106,7 +112,7 @@ namespace CryAnalyzer.Client.Services
         }
 
         public void Start() => _waveIn.StartRecording();
-        public void Stop()  => _waveIn.StopRecording();
+        public void Stop() => _waveIn.StopRecording();
 
         private void OnDataAvailable(object? sender, WaveInEventArgs e)
         {
@@ -149,13 +155,25 @@ namespace CryAnalyzer.Client.Services
             else
             {
                 _segment.AddRange(frame);
-                _belowCnt = below ? _belowCnt + 1 : 0;
+                // ▼ 追加：無音サンプル蓄積（below の間だけ加算、音が戻ればリセット）
+                if (below)
+                {
+                    _belowCnt = _belowCnt + 1;
+                    _silentSamples += samples;                         // ★ 追加
+                }
+                else
+                {
+                    _belowCnt = 0;
+                    _silentSamples = 0;                                // ★ 追加
+                }
 
                 // 長さ判定
                 double duration = (double)_segment.Count / _sampleRate;
+                double silentSec = (double)_silentSamples / _sampleRate; // ★ 追加
 
-                // 終了
-                if (_belowCnt >= _consecStopFrames || duration >= _maxDurationSec)
+                // ▼ 終了： (A) 無音が許容長を超え かつ stopFrames 条件を満たす とき
+                //         (B) 最大長を超えたとき（安全弁）
+                if ((silentSec >= _silenceMergeSec && _belowCnt >= _consecStopFrames) || duration >= _maxDurationSec)
                 {
                     var endUtc = DateTime.UtcNow;
                     var startUtc = _cryStartUtc ?? endUtc;
@@ -163,25 +181,19 @@ namespace CryAnalyzer.Client.Services
                     bool longEnough = duration >= _minDurationSec;
                     bool spectrumOK = !_enableSpectrumCheck || HasBandEnergy(_segment);
 
-                    // ▼ ここがポイント：UIへは JST の DateTime を渡す
                     var startJst = ToJst(startUtc);
-                    var endJst   = ToJst(endUtc);
+                    var endJst = ToJst(endUtc);
 
                     if (longEnough && spectrumOK)
                     {
                         var seg = _segment.ToArray();
                         try { CryDetected?.Invoke(startJst, endJst, seg); } catch { /* ignore */ }
-                        Debug.WriteLine($"[CryDetector] EMIT {duration:F2}s [start {startJst:yyyy-MM-dd HH:mm:ss.fff 'JST'} – end {endJst:yyyy-MM-dd HH:mm:ss.fff 'JST'}] (rmsEnd={rms:F0}) seg={seg.Length}");
-                    }
-                    else
-                    {
-                        Debug.WriteLine($"[CryDetector] DROP long={longEnough} spec={spectrumOK} dur={duration:F2}s [start {startJst:HH:mm:ss} – end {endJst:HH:mm:ss}]");
                     }
 
                     _isCrying = false;
                     _segment.Clear();
                     _belowCnt = 0;
-
+                    _silentSamples = 0;                                 // ★ 追加：リセット
                     try { CryEnded?.Invoke(); } catch { /* ignore */ }
                 }
             }
@@ -213,7 +225,7 @@ namespace CryAnalyzer.Client.Services
             // 周波数ビン
             double binHz = (double)_sampleRate / _fftSize;
             int b0 = Math.Clamp((int)(_bandStartHz / binHz), 0, mags[0].Length - 1);
-            int b1 = Math.Clamp((int)(_bandEndHz   / binHz), b0 + 1, mags[0].Length);
+            int b1 = Math.Clamp((int)(_bandEndHz / binHz), b0 + 1, mags[0].Length);
 
             // 複数スペクトルの帯域平均を平均
             double avg = mags.Select(m => m.Skip(b0).Take(b1 - b0).Average()).Average();

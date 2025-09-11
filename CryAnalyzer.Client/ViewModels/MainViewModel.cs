@@ -100,33 +100,46 @@ namespace CryAnalyzer.Client.ViewModels
                     deviceNumber: 0,
                     rmsStartThresholdInt16: 1200,
                     rmsStopThresholdInt16: 900,
-                    consecutiveStartFrames: 3,
+                    consecutiveStartFrames: 2,
                     consecutiveStopFrames: 2,
                     minDurationSec: 0.20,
                     maxDurationSec: 8.0,
                     enableSpectrumCheck: false,
-                    bufferMs: 60
+                    bufferMs: 20,
+                    silenceMergeSec: 0.40  // ★ 追加（0.30〜0.60で調整）
                 );
 
                 detector.CryDetected += OnCryDetected;
 
                 // 泣き始め/泣き終わりで状態表示とフラグを更新（画像切替はこの IsCrying を参照）
+                // 追加：UI最短点灯時間（ミリ秒単位）
+                const int MinCryingUiMs = 4000;  // ← お好みで 1200～2000 に調整可能
+                DateTime lastCryUiOnUtc = DateTime.MinValue;
+
                 detector.CryStarted += () =>
                 {
                     App.Current.Dispatcher.Invoke(() =>
                     {
-                        IsCrying = true;                // ← 追加
+                        lastCryUiOnUtc = DateTime.UtcNow;
+                        IsCrying = true;
                         Status = "泣いてます";
                         OnPropertyChanged(nameof(StateText));
                     });
                 };
+
                 detector.CryEnded += () =>
                 {
                     App.Current.Dispatcher.Invoke(async () =>
                     {
-                        // グレース: 0.6秒後に見守り中へ（連続検出でガチャつかないように）
-                        await Task.Delay(600);
-                        IsCrying = false;               // ← 追加
+                        // CryStarted からの経過時間を測る
+                        var elapsedMs = (int)(DateTime.UtcNow - lastCryUiOnUtc).TotalMilliseconds;
+                        // 既存のグレース600msと、最低点灯時間を満たすまで待つ
+                        var waitMs = Math.Max(600, MinCryingUiMs - elapsedMs);
+
+                        if (waitMs > 0)
+                            await Task.Delay(waitMs);
+
+                        IsCrying = false;
                         Status = "見守り中";
                         OnPropertyChanged(nameof(StateText));
                     });
