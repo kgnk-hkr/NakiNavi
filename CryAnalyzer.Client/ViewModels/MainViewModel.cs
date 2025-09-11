@@ -339,7 +339,7 @@ namespace CryAnalyzer.Client.ViewModels
                 {
                     trainer = new AzureSpecTrainer(
                         trainKey, trainEp, projId, pubName, predResId,
-                        retrainThreshold: 5);
+                        retrainThreshold: 10);
                     Status = "学習器: 準備OK";
                 }
                 else
