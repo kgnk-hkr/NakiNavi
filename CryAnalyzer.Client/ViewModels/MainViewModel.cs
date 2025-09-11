@@ -17,21 +17,29 @@ namespace CryAnalyzer.Client.ViewModels
         public ObservableCollection<CryEvent> Events { get; } = new();
         public ObservableCollection<string> Causes { get; } = new() { "ミルク", "眠い", "その他", "NotCry" };
 
-        [ObservableProperty] private string status = "起動中…";
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(LatestPrediction))]
+        private string status = "起動中…";
         [ObservableProperty] private string? selectedCause;
         [ObservableProperty] private CryEvent? selectedEvent;
         [ObservableProperty] private bool isTraining;
         [ObservableProperty] private string currentPage = "Home";
 
-        // ★ 追加：泣いている間だけ true（画像切替に使用）
-        [ObservableProperty] private bool isCrying;
+        // ★ 泣き間フラグ（画像/予測の出し分けに使用）
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(LatestPrediction))]
+        private bool isCrying;
 
         [RelayCommand] private void GoHome() => CurrentPage = "Home";
         [RelayCommand] private void GoLog() => CurrentPage = "Log";
         [RelayCommand] private void GoSettings() => CurrentPage = "Settings";
 
         public string StateText => "状態：" + Status;
-        public string LatestPrediction => (Events.Count == 0) ? "-" : (Events[^1].PredictedCause ?? "-");
+        // 見守り中（= IsCrying == false）は空欄、泣き中のみ最新予測を表示
+        public string LatestPrediction =>
+            (!IsCrying || Events.Count == 0)
+                ? ""
+                : (Events[^1].PredictedCause ?? "");
 
         // ====== 検知器 / 予測器 ======
         private CryDetector? detector;
@@ -50,10 +58,10 @@ namespace CryAnalyzer.Client.ViewModels
         {
             try
             {
-                var predKey  = Environment.GetEnvironmentVariable("CV_PRED_KEY")      ?? "";
-                var endpoint = Environment.GetEnvironmentVariable("CV_PRED_ENDPOINT")  ?? "";
-                var projId   = Environment.GetEnvironmentVariable("CV_PROJECT_ID")     ?? "";
-                var pubName  = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
+                var predKey = Environment.GetEnvironmentVariable("CV_PRED_KEY") ?? "";
+                var endpoint = Environment.GetEnvironmentVariable("CV_PRED_ENDPOINT") ?? "";
+                var projId = Environment.GetEnvironmentVariable("CV_PROJECT_ID") ?? "";
+                var pubName = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
 
                 // 画面に状況を出す（キーは頭4桁だけ）
                 string keyHead = predKey.Length >= 4 ? predKey[..4] : "(none)";
@@ -142,7 +150,7 @@ namespace CryAnalyzer.Client.ViewModels
             try
             {
                 string audioFolder = Path.Combine(AppContext.BaseDirectory, "Data", "audio");
-                string specFolder  = Path.Combine(AppContext.BaseDirectory, "Data", "spec");
+                string specFolder = Path.Combine(AppContext.BaseDirectory, "Data", "spec");
 
                 // 1) WAV 保存
                 string wavPath = AudioSaver.SaveWav(samples, 16000, audioFolder);
@@ -159,7 +167,7 @@ namespace CryAnalyzer.Client.ViewModels
                 var ev = new CryEvent
                 {
                     StartUtc = start,
-                    EndUtc   = end,
+                    EndUtc = end,
                     PredictedCause = "Unknown",
                     PredictedScore = null,
                     AudioPath = wavPath.StartsWith("ERROR") ? "" : wavPath,
@@ -304,10 +312,10 @@ namespace CryAnalyzer.Client.ViewModels
         {
             try
             {
-                var trainKey  = Environment.GetEnvironmentVariable("CV_TRAIN_KEY")       ?? "";
-                var trainEp   = Environment.GetEnvironmentVariable("CV_TRAIN_ENDPOINT")   ?? "";
-                var projId    = Environment.GetEnvironmentVariable("CV_PROJECT_ID")       ?? "";
-                var pubName   = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME")   ?? "";
+                var trainKey = Environment.GetEnvironmentVariable("CV_TRAIN_KEY") ?? "";
+                var trainEp = Environment.GetEnvironmentVariable("CV_TRAIN_ENDPOINT") ?? "";
+                var projId = Environment.GetEnvironmentVariable("CV_PROJECT_ID") ?? "";
+                var pubName = Environment.GetEnvironmentVariable("CV_PUBLISHED_NAME") ?? "";
                 var predResId = Environment.GetEnvironmentVariable("CV_PRED_RESOURCE_ID") ?? "";
 
                 if (!string.IsNullOrWhiteSpace(trainKey) &&
