@@ -482,3 +482,20 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# build / IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# local data (個人データ)
+Data/audio/
+Data/spec/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+
+
